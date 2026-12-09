@@ -25,6 +25,8 @@ export interface CommandContext {
   scopeSlides?: number
   claudeBusy?: boolean
   translating?: boolean
+  /** View → Map shows the deck's map in the stage area. */
+  deckMap?: boolean
 }
 export const zoomLevels = [0.25, 0.5, 0.75, 1, 1.5, 2]
 export function catalog(s: CommandContext): MenuCommand[] {
@@ -100,6 +102,7 @@ export function catalog(s: CommandContext): MenuCommand[] {
   add('Format', 'resetSize', 'Reset Position and Size', undefined, open && !!s.reset)
   add('View', 'navigator', 'Navigator', 'CmdOrCtrl+1', open, !s.sorter)
   add('View', 'sorter', 'Sorter', 'CmdOrCtrl+2', open, !!s.sorter)
+  add('View', 'map', 'Map', undefined, open && !s.sorter && present && (!d.dialect || d.dialect.id === 'slidewright'), !!s.deckMap)
   if (s.deck?.stylesheet) add('View', 'deckStyles', 'Deck Styles')
   add('View', 'inspector', (inspectorVisible ? 'Hide' : 'Show') + ' Inspector', 'Alt+CmdOrCtrl+I')
   const tabs = s.tabs ?? inspectorTabs.map(label => ({ id: label.toLowerCase(), label }))

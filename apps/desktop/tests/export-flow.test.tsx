@@ -117,7 +117,7 @@ it.each([true, false])('publishes PowerPoint build pictures with speaker notes s
   const deck = importPptx(await readFile(file))
   const slides = DeckDoc.parse(deck.slidesHtml).slides()
   expect(deck.report).toEqual([])
-  expect(slides).toHaveLength(12)
+  expect(slides).toHaveLength(16)
   expect(slides[0]!.notes).toBe(speakerNotes ? session.state.slides[0]!.notes : '')
   expect(slides.slice(5, 9).every(s => s.notes === slides[5]!.notes)).toBe(true)
 })

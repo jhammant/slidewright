@@ -1,4 +1,4 @@
-import { capabilities, editable, refFor } from './dom'
+import { capabilities, editable, layoutRect, refFor } from './dom'
 import { designRect } from './geometry'
 import type { Selection } from '../shared/agent-protocol'
 
@@ -43,7 +43,7 @@ export function describe(el: Element | null, main: HTMLElement): Selection | nul
     globalThis.CSS?.supports?.('color', theme.getPropertyValue(name).trim()))
   return { ref, tag: el.localName, text: el.textContent ?? '', leaf: !el.childElementCount,
     slideRect: designRect(el.closest('section.slide')!.getBoundingClientRect(), main.getBoundingClientRect(), scaleOf(main)),
-    rect: designRect(el.getBoundingClientRect(), main.getBoundingClientRect(), scaleOf(main)),
+    rect: designRect(layoutRect(el), main.getBoundingClientRect(), scaleOf(main)),
     inlineBox: needsInlineBox(el), offset: offsetOf(el), image: el.matches('img,video') || css.backgroundImage?.includes('url('),
     editable: editable(el), styles: Object.fromEntries(properties.map(p => [p, css.getPropertyValue(p)])),
     swatches: Object.fromEntries(swatches.map(name => [name, css.getPropertyValue(name).trim()])) }

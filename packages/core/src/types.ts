@@ -151,6 +151,10 @@ export interface DeckManifest {
   lang?: string
   loop?: boolean
   loopSeconds?: number
+  /** How present mode moves between slides: "cut" (the default) or "fly" across a map of the route. */
+  travel?: 'cut' | 'fly'
+  /** "step" softens earlier click steps on every slide; a slide's data-focus overrides it. */
+  focus?: 'step' | 'none'
   vars?: Record<string, string>
   /** Origins whose pages may play in iframe[data-embed], e.g. "https://demo.example.com". */
   embeds?: string[]

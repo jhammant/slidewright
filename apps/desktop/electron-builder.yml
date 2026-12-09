@@ -39,7 +39,8 @@ mac:
     - target: dmg
       arch: [arm64, x64]
   extendInfo:
-    NSMicrophoneUsageDescription: Slidewright listens while you review a deck by voice. Audio is transcribed on this Mac and never stored or sent.
+    NSMicrophoneUsageDescription: Slidewright listens while you review a deck by voice, and records your voice when you record a talk. Review audio is transcribed on this Mac and never stored or sent.
+    NSCameraUsageDescription: Slidewright shows your camera in a slide's camera element while you present, and in talks you record. Nothing is sent anywhere.
     UTImportedTypeDeclarations:
       - UTTypeIdentifier: net.daringfireball.markdown
         UTTypeDescription: Markdown document

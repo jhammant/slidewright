@@ -4,6 +4,10 @@ import { ipcMain, type WebContents } from 'electron'
 import { atomicWrite, missing } from './files'
 import { isUiKey } from '../shared/ui-storage'
 
+let shared: Map<string, string> | undefined
+/** A shell preference main also needs, such as the camera chosen in Settings. */
+export function uiValue(key: string) { return shared?.get(key) }
+
 /** Mirror the shell's localStorage across partitions. Deck pages never receive the bridge. */
 export async function shareUiStorage(profile: string, trusted: (sender: WebContents) => boolean, origin: string,
   report: (error: unknown) => void) {
@@ -13,7 +17,7 @@ export async function shareUiStorage(profile: string, trusted: (sender: WebConte
   catch (error) {
     if (!missing(error)) report(error)
   }
-  const values = new Map<string, string>()
+  const values = shared = new Map<string, string>()
   for (const [key, value] of Object.entries(stored ?? {})) if (isUiKey(key) && typeof value === 'string') values.set(key, value)
   const clients = new Set<WebContents>()
   let writes = Promise.resolve()

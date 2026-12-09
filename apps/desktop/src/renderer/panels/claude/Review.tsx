@@ -3,6 +3,14 @@ import { sourceDiff } from '../../../shared/source-diff'
 import type { Part, Review as ProposalReview } from '../../../shared/claude'
 import { useEditor } from '../../store'
 import { resolveReview, useChat } from './chat'
+import { Compare } from '../../components/Compare'
+
+/** The last click step in a slide's markup, so a large comparison shows the whole slide as its thumbnails do. */
+export function lastStep(html: string) {
+  let last = 0
+  for (const match of html.matchAll(/\sdata-s(?:-end)?\s*=\s*["']?(\d+)/g)) last = Math.max(last, Number(match[1]))
+  return last
+}
 
 function Source({ part }: { part: Part }) {
   const [open, setOpen] = useState(false)
@@ -21,12 +29,17 @@ export function Review({ review, revise }: { review: ProposalReview; revise(): v
   const [overrides, setOverrides] = useState<Record<string, string>>({})
   const approved = review.parts.filter(p => selected.has(p.key) && (!p.conflict || overrides[p.key] === p.conflict)).map(p => p.key)
   const origin = 'deck://' + deck.id
-  const pair = (id: string, existsAfter: boolean) => <div className="claude-pair">
-    <figure>{deck.thumbs[id] ? <img alt={'Before ' + id} src={origin + '/__thumb/' + id + '?v=' + deck.thumbs[id]} /> :
-      <span>{deck.patch.order.includes(id) ? 'Rendering…' : 'New slide'}</span>}<figcaption>Live</figcaption></figure>
-    <figure>{existsAfter ? <img alt={'After ' + id} src={origin + '/__ai/' + review.id + '/__thumb/' + id + '.png?v=' + review.version} /> :
-      <span>Removed</span>}<figcaption>Proposed</figcaption></figure>
-  </div>
+  const pair = (id: string, exists: boolean, after?: string) => {
+    const live = deck.slides.find(s => s.id === id)
+    const atEnd = (steps: number) => deck.dialect ? '' : '/' + steps
+    const work = origin + '/__ai/' + review.id
+    return <Compare title={live?.title ?? id} size={deck.manifest.size!} note={!live ? 'New slide' : !exists ? 'Removed' : undefined}
+      before={live && { label: 'Before', name: 'Before ' + id, placeholder: 'Rendering…',
+        image: deck.thumbs[id] && origin + '/__thumb/' + id + '?v=' + deck.thumbs[id] }}
+      after={!exists ? undefined : { label: 'After', name: 'After ' + id, image: work + '/__thumb/' + id + '.png?v=' + review.version }}
+      large={{ before: origin + '/__page?mode=edit#' + id + atEnd(live?.stepCount ?? 0),
+        after: work + '/__page?mode=edit&v=' + review.version + '#' + id + atEnd(after === undefined ? live?.stepCount ?? 0 : lastStep(after)) }} />
+  }
   async function saveTranslation() {
     if (useChat.getState().busy) return
     useChat.setState({ busy: true })
@@ -49,7 +62,7 @@ export function Review({ review, revise }: { review: ProposalReview; revise(): v
         <strong>{p.title}</strong></label>
       <small>{p.description}</small>
       {p.conflict && <p className="claude-conflict">Changed in the live deck. Select to use Claude’s version.</p>}
-      {p.slide && pair(p.slide, p.after !== undefined)}
+      {p.slide && pair(p.slide, p.after !== undefined, p.after)}
       {p.slide && p.after && /\sdata-block\s*=/.test(p.after) && <iframe className="claude-try" title={'Try ' + p.title}
         sandbox="allow-scripts allow-same-origin" src={origin + '/__ai/' + review.id + '/__page?mode=edit&blocks=live&v=' + review.version + '#' + p.slide}
         style={{ aspectRatio: deck.manifest.size!.width + ' / ' + deck.manifest.size!.height }} />}

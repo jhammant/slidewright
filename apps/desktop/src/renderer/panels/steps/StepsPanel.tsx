@@ -6,6 +6,7 @@ import { activeDoc, elementAction, selectRef, onePerItem, reorderStepOps, stepGr
 import { perform } from '../../commands'
 import { sendToAgent } from '../../agent'
 import { NumberInput } from '../format/Controls'
+import { StepFocus } from '../../features/focus/StepFocus'
 
 const format = 'application/x-slidewright-step'
 type Drag = { slide: string; step: number; path?: number[] }
@@ -74,6 +75,7 @@ export function StepsPanel() {
       <button aria-label="Step forward" disabled={step >= count} onClick={() => go(step + 1)}><ChevronRight size={14} /></button>
     </section>
     {scripted && <p>This slide has {count} scripted steps. Edit them in the deck source.</p>}
+    {!scripted && <StepFocus />}
     <div className="step-list">{groups.map((items, n) => <section key={n} className={'step-row' + (over === n ? ' drag-over' : '')}
       data-step-row={n} aria-label={name(n)} aria-current={n === step ? 'step' : undefined}
       onDragOver={e => { if (e.dataTransfer.types.includes(format)) { e.preventDefault(); setOver(n) } }}

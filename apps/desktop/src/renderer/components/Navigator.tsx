@@ -7,15 +7,18 @@ import { choose, useEditor } from '../store'
 import { RouteControls } from './Routes'
 import { routesAvailable } from '../../shared/routes'
 import { reorder } from '../commands'
+import { LiveThumb } from '../features/thumbs/LiveThumb'
+import { endGlance, pointerLeaves, pointerRests, scrub, setDragging, stepAt, useGlance } from '../features/thumbs/store'
 
 function Thumbnail({ slide }: { slide: SlideInfo }) {
-  const { id, index, title, hidden } = slide
+  const { id, index, title, hidden, stepCount } = slide
   const session = useEditor(s => s.deck!.id)
   const version = useEditor(s => s.deck!.thumbs[id])
   const aspect = useEditor(s => s.deck!.manifest.size!)
   const omitted = useEditor(s => slide.excludedRoutes?.includes(s.route))
   const selected = useEditor(s => s.selected.includes(id))
   const active = useEditor(s => s.active === id)
+  const live = useGlance(s => s.id === id)
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -28,6 +31,13 @@ function Thumbnail({ slide }: { slide: SlideInfo }) {
     data-slide-id={id} aria-pressed={selected} aria-label={'Slide ' + (index + 1) + ', ' + title + (hidden ? ', hidden' : omitted ? ', left out' : '')}
     tabIndex={active ? 0 : -1}
     style={{ transform: CSS.Transform.toString(transform), transition }}
+    onPointerEnter={e => { if (e.pointerType === 'mouse' && !e.buttons) pointerRests(id) }}
+    onPointerLeave={() => pointerLeaves(id)}
+    onPointerMove={e => {
+      if (!live || !stepCount || e.buttons) return
+      const box = e.currentTarget.querySelector('.thumb')!.getBoundingClientRect()
+      scrub(id, stepAt((e.clientX - box.left) / box.width, stepCount))
+    }}
     onClick={e => choose(id, e.shiftKey, e.metaKey || e.ctrlKey)}
     onDoubleClick={() => { choose(id); useEditor.setState({ sorter: false }) }}
     onContextMenu={e => {
@@ -46,6 +56,7 @@ function Thumbnail({ slide }: { slide: SlideInfo }) {
     <span className="thumb" style={{ aspectRatio: aspect.width + '/' + aspect.height }}>
       {version ? <img src={'deck://' + session + '/__thumb/' + encodeURIComponent(id) + '?v=' + version} alt="" draggable="false" />
         : <span>{title}</span>}
+      {live && <LiveThumb session={session} id={id} steps={stepCount} version={version} />}
     </span>
     <span className="caption"><span className="number">{index + 1}</span><span>{title}</span>{hidden ? <small>Hidden</small> : omitted && <small>Left out</small>}</span>
   </button>
@@ -55,12 +66,15 @@ export function Navigator() {
   const deck = useEditor(s => s.deck)!
   const sorter = useEditor(s => s.sorter)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  useEffect(() => endGlance, [deck.id, sorter])
   return <nav className={sorter ? 'sorter' : 'navigator'} aria-label={sorter ? 'Slide sorter' : 'Slide navigator'}>
     <header><h2>{sorter ? 'Slide sorter' : 'Slides'}</h2><span>{deck.slides.length}</span>
     </header>
     {routesAvailable(deck) && <RouteControls />}
     <div className="slide-list"><DndContext sensors={sensors} collisionDetection={closestCenter}
+      onDragStart={() => setDragging(true)} onDragCancel={() => setDragging(false)}
       onDragEnd={({ active, over }) => {
+        setDragging(false)
         if (!over || over.id === active.id) return
         const state = useEditor.getState()
         const ids = state.selected.includes(String(active.id)) ? state.selected : [String(active.id)]

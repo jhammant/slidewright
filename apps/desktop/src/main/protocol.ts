@@ -88,7 +88,8 @@ export async function serveDeck(url: string, session: DeckSession | undefined, r
       const source = base === '/' ? session.doc.source : await adapter.slides.read()
       let html = await adapter.page(mode, { source, baseUrl: base, runtimeUrl: '/__runtime/' })
       const control = parsed.searchParams.get('control')
-      const controlled = (mode === 'present' || mode === 'scroll') && (control === 'stage' || control === 'preview')
+      const controlled = ((mode === 'present' || mode === 'scroll') && (control === 'stage' || control === 'preview' || control === 'glance')) ||
+        (mode === 'present' && control === 'map')
       if ((mode === 'edit' || controlled) && base === '/') {
         const script = controlled ? '/__present/control.js' : '/__editor/agent.js'
         const caps = session.dialect.id === 'slidewright' ? '' : ' data-capabilities="' + encodeURIComponent(JSON.stringify(adapter.capabilities)) + '"'

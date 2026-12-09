@@ -28,7 +28,7 @@ test('shares one ordinary Stage and keeps the protected Presenter in step throug
     expect(await presenter.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
   }
   await expect.poll(() => current(stage)).toMatchObject({ id: 'landmarks', step: 0 })
-  await expect(presenter.getByText('6 of 9', { exact: true })).toBeVisible()
+  await expect(presenter.getByText('6 of 10', { exact: true })).toBeVisible()
   await expect(presenter.frameLocator('[title="Next click"]').locator('[data-active]')).toHaveAttribute('data-step', '1')
   await presenter.keyboard.press('ArrowRight')
   await expect.poll(() => current(stage)).toMatchObject({ id: 'landmarks', step: 1 })
@@ -47,10 +47,11 @@ test('shares one ordinary Stage and keeps the protected Presenter in step throug
   await expect(stage.locator('[data-presentation-blank]')).toBeHidden()
 
   const strip = presenter.getByRole('navigation', { name: 'Slide strip' })
-  await expect(strip.getByRole('button')).toHaveCount(9)
+  await expect(strip.getByRole('button')).toHaveCount(10)
   await strip.getByRole('button', { name: 'Slide 1, ' + title, exact: true }).click()
   await expect.poll(() => current(stage)).toMatchObject({ id: 'welcome', step: 0 })
-  await presenter.keyboard.press('9')
+  await presenter.keyboard.press('1')
+  await presenter.keyboard.press('0')
   await presenter.keyboard.press('Enter')
   await expect(presenter.getByText('End of deck', { exact: true })).toBeVisible()
   await expect.poll(() => current(stage)).toMatchObject({ id: 'field-note' })

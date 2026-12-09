@@ -14,7 +14,7 @@ export function readableNotes(html: string) {
   return fragment(html).childNodes.map(visit).filter(s => s.trim()).join('').trim()
 }
 
-/** Prepare an in-memory single-file export for a CSP-protected audience page. */
+/** Prepare an in-memory single-file export for a CSP-protected audience page. Camera elements stay still. */
 export function audienceDocument(html: string, nonce: string, controls: string) {
   const doc = parse(html, { sourceCodeLocationInfo: true })
   const edits: Edit[] = []
@@ -27,6 +27,8 @@ export function audienceDocument(html: string, nonce: string, controls: string) 
     if (node.tagName === 'script' && !insideSlide && (!attr(node, 'src') || attr(node, 'src')!.startsWith('data:'))) {
       edits.push(...editAttr(html, node, 'nonce', nonce))
     }
+    // Audience phones show camera elements as their still shape, never the phone's own camera.
+    if (node.tagName === 'html' && node.sourceCodeLocation?.startTag) edits.push(...editAttr(html, node, 'data-cameras', 'off'))
     if (node.tagName === 'body') {
       const end = node.sourceCodeLocation?.endTag?.startOffset ?? html.length
       edits.push({ start: end, end, text: controls })

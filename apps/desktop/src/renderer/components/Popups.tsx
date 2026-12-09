@@ -14,7 +14,7 @@ export function Popups() {
     const catalog = registry()
     const element = context.stage && state.element
     const ids = element ? ['editDuplicate','editDelete','forward','backward','resetSize'] :
-      ['newSlide','duplicate','delete','hide','moveUp','moveDown','copy','paste']
+      ['newSlide','duplicate','delete','hide','previewSteps','moveUp','moveDown','copy','paste']
     const items = ids.flatMap(id => catalog.filter(c => c.id === id))
     if (element) {
       if (element.editable) items.unshift({ id: 'editText', label: 'Edit text', enabled: true })

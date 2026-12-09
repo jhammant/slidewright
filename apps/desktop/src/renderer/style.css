@@ -54,7 +54,7 @@ nav header span { color: var(--quiet); }
 button.slide-tile { display: block; width: 100%; padding: 6px; margin: 1px 0 5px; text-align: left; background: transparent; border: 1px solid transparent; touch-action: none; }
 button.slide-tile[aria-pressed=true] .thumb { outline: 3px solid var(--accent); outline-offset: 1px; }
 .slide-tile.dragging { position: relative; z-index: 1; }
-.thumb { display: grid; place-items: center; width: 100%; border: 1px solid var(--line); background: var(--surface); overflow: hidden; border-radius: 2px; }
+.thumb { position: relative; display: grid; place-items: center; width: 100%; border: 1px solid var(--line); background: var(--surface); overflow: hidden; border-radius: 2px; }
 .thumb img { width: 100%; height: 100%; object-fit: contain; }
 .thumb > span { padding: 10px; font-weight: 600; }
 .hidden-slide .thumb { opacity: .5; }

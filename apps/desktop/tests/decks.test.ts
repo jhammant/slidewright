@@ -68,6 +68,8 @@ it('serves unsaved edits in every page mode and installs the agent only for edit
     const controlled = await (await serveDeck(page + '&control=stage', session, resources, 'app://editor')).text()
     expect(controlled).toContain('<script src="/__present/control.js" data-editor-origin="app://editor">')
     expect(controlled.indexOf('/__present/control.js')).toBeLessThan(controlled.indexOf('/__runtime/runtime.js'))
+    const glance = await (await serveDeck(page + '&control=glance&blocks=static', session, resources, 'app://editor')).text()
+    expect(glance).toContain('<script src="/__present/control.js" data-editor-origin="app://editor">')
   } finally { await session.close() }
 })
 

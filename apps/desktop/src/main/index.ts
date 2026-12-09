@@ -29,6 +29,7 @@ import { saveOpenFolders, startupFolders } from './window-state'
 import { preferences } from './preferences'
 import { requestPath, resource } from './protocol'
 import { EmbedPermissions } from './features/embeds/permissions'
+import { allowMedia } from './features/present/media'
 
 const out = fileURLToPath(new URL('../', import.meta.url))
 const resources = app.isPackaged ? join(process.resourcesPath, 'slidewright') : join(out, 'resources')
@@ -121,6 +122,8 @@ async function showSettings(tab = 'General') {
 
 async function runMenu(id: string, sender = focused()) {
   if (id === 'phoneRemote') return presentation.openPhone()
+  if (id === 'map' && presentation.canOpenPhone) return presentation.toggleMap()
+  if (id === 'inkDraw' || id === 'inkClear') return presentation.runInk(id)
   if (id === 'settings' || id === 'claudeSettings') return showSettings(id === 'settings' ? 'General' : 'Claude')
   if (Object.hasOwn(helpLinks, id)) { await shell.openExternal(helpLinks[id]!); return }
   if (id === 'emoji') { app.showEmojiPanel(); return }
@@ -153,7 +156,15 @@ let lastStructure = ''
 let lastDock = ''
 function refreshMenu() {
   const commands = [...(focused()?.menu ?? catalog({ deck: null, active: null, selected: [] })),
-    { id: 'phoneRemote', label: 'Phone Remote…', menu: 'Present', enabled: presentation.canOpenPhone }]
+    { id: 'phoneRemote', label: 'Phone Remote…', menu: 'Present', enabled: presentation.canOpenPhone },
+    ...presentation.inkMenu()]
+  // While presenting, View → Map shows the map of the talk on the Stage, whichever window has focus.
+  if (presentation.canOpenPhone) {
+    const index = commands.findIndex(c => c.id === 'map')
+    const map = { id: 'map', label: 'Map', menu: 'View', enabled: true, checked: presentation.mapOpen }
+    if (index < 0) commands.push(map)
+    else commands[index] = map
+  }
   const settingsFocused = !!settingsWindow?.isFocused()
   const key = JSON.stringify([commands, recent.map(({ path, title }) => [path, title]), settingsFocused])
   if (key === lastMenu) return
@@ -344,6 +355,7 @@ async function makeWindow(show = true) {
     accent: () => prefs.info().accent, presentation, refreshMenu, embeds,
     activated: doc => { documents.focus(doc.editor.webContents.id); refreshMenu() }, clipboardChanged: value => broadcast('slideClipboard', value)
   })
+  allowMedia(partition, editorOrigin, doc.allowsMedia)
   const id = editor.webContents.id
   documents.add(id, doc)
   registerRequests(doc)
@@ -431,6 +443,8 @@ if (primary) void app.whenReady().then(async () => {
   nativeTheme.on('updated', updateAppearance)
   systemPreferences.on('accent-color-changed', updateAppearance)
   protect(electronSession.fromPartition('settings'))
+  // Settings lists cameras by name; nothing in it captures.
+  allowMedia(electronSession.fromPartition('settings'), editorOrigin, () => false)
   ipcMain.on('sw:droppedDeck', (event, path: string) => {
     const doc = documents.get(event.sender.id)
     if (doc && event.senderFrame === event.sender.mainFrame && event.senderFrame?.url.startsWith(editorOrigin + '/') &&

@@ -6,6 +6,7 @@ import { Membership } from '../../components/Routes'
 import { routesAvailable } from '../../../shared/routes'
 import { Layers } from '../../features/arrange/Layers'
 import { TextField } from '../../components/TextField'
+import { TravelSetting } from '../../features/map/TravelSetting'
 
 // A template is inert: inspecting deck markup cannot run its scripts or load its assets.
 function readMotion(html: string) {
@@ -68,6 +69,7 @@ export function SlidePanel() {
             type: 'setSlideAttr', id, name: 'data-loop-seconds', value: input.value || null
           }, 'Change slide loop seconds'))
         }} /></label>
+      <TravelSetting />
     </>}
     <Layers />
   </div>

@@ -45,6 +45,8 @@ The `.slidewright/` folder holds app-private data such as version history and th
 | `loop` | no | Set to `true` to start self-playing in present mode. Default `false`. |
 | `embeds` | no | Origins whose pages may play in web embeds, such as `["https://demo.example.com"]`. Each entry is exactly an origin: `https://` with one host name (no wildcards, path or credentials), or `http://` on `localhost`, `127.0.0.1` or `[::1]`. See section 3.6. |
 | `loopSeconds` | no | Positive seconds between advances, including click steps. Default 5. Saving an interval alone leaves playback manual. |
+| `travel` | no | How present mode moves between slides: `"cut"` (the default) shows one slide after another; `"fly"` lays the route out as one map and moves a camera across it (section 5). |
+| `focus` | no | `"step"` softens earlier click steps on every slide (section 3.3). A slide's `data-focus` overrides it. `"none"` or absent leaves them sharp. |
 
 Unknown fields are kept untouched by tools.
 
@@ -84,6 +86,7 @@ Each slide is a top-level `<section>` whose class list contains `slide`.
 | `data-morph` | no | Presence on the incoming slide enables Morph across its boundary with the preceding slide in source order (or the preceding included slide on a named route), in either direction. |
 | `data-morph-ms` | no | Positive duration in milliseconds for that Morph. Default 400. |
 | `data-loop-seconds` | no | Positive seconds per advance while looping on this slide. Fractions are allowed. |
+| `data-focus` | no | `step` softens earlier click steps on this slide; `none` keeps them sharp even when deck.json `focus` is `"step"`. |
 
 A slide's order is its position in the file. There are no slide numbers in the source; themes
 show them with CSS counters or the runtime's `data-n` (section 5).
@@ -96,6 +99,8 @@ Anything inside a slide is ordinary HTML. An element may carry `data-k`, a key t
 within its slide (letters, digits, hyphens). Keys give editors and agents a stable handle:
 "change `intro/title`" keeps meaning the same element after the slide is rearranged. Editors
 add a key the first time they change an element that has none. Keys carry no styling.
+Ink drawn while presenting also sticks to the nearest keyed element, so keep keys on the
+figures and diagrams a presenter may circle.
 
 To author a Morph, duplicate a slide, keep the keys on the objects you rearrange, and add
 `data-morph` to the duplicate. For example, these two sections move the same label on screen.
@@ -140,6 +145,24 @@ presenter's Nth click on that slide. Elements with no `data-s` are visible from 
 
 For custom animation, the runtime fires a `deck:step` event on the slide element whenever its
 step changes (section 5). `deck.js` can listen for it.
+
+**Focus on the current step.** With `data-focus="step"` on a slide (or `"focus": "step"` in
+deck.json), earlier steps soften when a later one arrives, so the eye stays on the point being
+made: they fade to about half opacity with a 1.5px blur, eased over 250 ms. The newest step is
+untouched, and so is a step that contains it. After the last step nothing changes, so the last
+step stays the focus. Elements without `data-s` are never softened. With reduced motion the
+softening is opacity only, without blur. The runtime marks softened steps with the class
+`is-earlier`. Print, PDF, PNG, PowerPoint pictures, scroll view and thumbnails show every step sharp.
+
+```html
+<section class="slide" data-id="tides" data-focus="step">
+  <ul>
+    <li data-s="1">Low water at the gate</li>
+    <li data-s="2">Slack water at the bend</li>
+    <li data-s="3">High water at the landing</li>
+  </ul>
+</section>
+```
 
 ### 3.4 Routes and slide links
 
@@ -229,6 +252,87 @@ A **web embed** shows a live page from another site:
   origin is not listed or refused, offline, in edit mode and in every export, the frame shows
   a placeholder with the address as a link.
 
+### 3.7 Lens layers
+
+A slide can hold a second picture of itself that shows only through a lens under the pointer:
+the query under the dashboard, the wiring under the diagram.
+
+```html
+<section class="slide" data-id="tide-map">
+  <img data-k="map" src="assets/survey.svg" alt="Survey map of the inlet">
+  <div data-lens data-lens-over="map" data-lens-size="320">
+    <table>…the tide table, drawn where the map is…</table>
+  </div>
+</section>
+```
+
+- The lens layer is a container element (such as a `div`) marked `data-lens`, and a direct
+  child of the slide. A slide shows only its first lens layer.
+- It covers the whole slide, or with `data-lens-over="<data-k>"` exactly the box of that keyed
+  element on the same slide. Its background is the slide's own unless you give it one.
+- `data-lens-size` is the lens diameter in pixels at design size (default 260).
+  `data-lens-shape` is `circle` (default) or `square` (rounded corners).
+- Presenting, the lens follows the pointer over the slide and has a thin ring. Nothing shows
+  when the pointer is off the slide, or while the ink pen is on. `L` switches the lens off and on. On a touch screen,
+  drag a finger. A host can move it with `deck.setLens` (section 5).
+- The layer is hidden everywhere else: in edit mode (editors show it while it is being edited),
+  scroll view, print, PDF, PNG, PowerPoint pictures and thumbnails. It never takes clicks, so a
+  click on the slide still advances.
+- The runtime sets `--lens-x`, `--lens-y`, `--lens-size` (and `--lens-left`, `--lens-top`,
+  `--lens-width`, `--lens-height` for `data-lens-over`) on the layer and the class `lens-on`
+  while the lens shows.
+
+### 3.8 Device frames and tilt
+
+A block, web embed, image or video can sit in a device frame and tilt in perspective. Both
+are set on the element itself, never on a wrapper, so it stays fully usable: clicks, typing and
+playback reach it as before.
+
+```html
+<img data-k="app" data-frame="phone" style="--tilt-x: -14deg; --tilt-y: 6deg" src="assets/app.png" alt="The tide app">
+```
+
+- `data-frame` is `laptop`, `phone` or `browser` (a browser window). The frame is drawn with
+  the element's own border, background and shadow (CSS only), inside the element's box, so the
+  element keeps its size. Bezels are measured in hundredths of the element's width
+  (the runtime sets `--frame-unit`), so the frame scales with the element.
+- Colours come from the theme's `--ink` and `--paper`. Override them per deck or element with
+  `--frame-bezel`, `--frame-detail`, `--frame-screen` and `--frame-chrome` (the browser bar).
+  A framed element's own border, background and box shadow are replaced by the frame's.
+- `--tilt-x` turns the element left or right (positive moves the right edge away) and
+  `--tilt-y` tips it up or down (positive moves the top edge away). Values are degrees from
+  `-30deg` to `30deg`, written as inline custom properties. A frame or a tilt sets the element's
+  `transform`; other transforms on that element are replaced. Moves use `translate`, which
+  still works.
+- Every export that shows the element draws the frame and tilt as a still.
+
+### 3.9 Camera elements
+
+A **camera element** holds the presenter's live camera while presenting, for a talk that shows you
+in the slide:
+
+```html
+<div data-camera data-k="camera" data-camera-shape="circle"
+  style="position: absolute; right: 64px; bottom: 64px; width: 384px; height: 384px"></div>
+```
+
+- Place and size it like any element. Leave it empty: the live picture covers its content.
+- `data-camera-shape` is `circle`, `rounded` (the default when absent) or `rectangle`. The runtime
+  CSS draws the shape; an inline `border-radius` overrides it.
+- The picture is mirrored like a mirror, which is what presenters expect. `data-camera-mirror="off"`
+  shows it unmirrored. The picture is cropped to fill the shape.
+- The runtime opens the camera only in present mode, when a slide with a camera element is current
+  or one slide away, and closes it once none is. The browser asks the person presenting for
+  permission the first time. Refused, or with no camera, the element stays an empty shape.
+  The live picture shows only on the current slide: with `"travel": "fly"`, slides seen in flight or
+  on the map keep the empty shape.
+- In edit mode, print, PDF, PNG, PowerPoint pictures and thumbnails it is the still shape (edit mode
+  adds a person outline and the label Camera). Hosts that show a copy of the deck to other
+  people, such as audience phones, set `data-cameras="off"` (section 5), so the shape stays empty.
+- A single-file HTML export uses only standard browser features (`getUserMedia`, `<video>`), so
+  it works from an `https:` address in Safari, Firefox and Chrome, each asking for the camera first.
+  A browser may refuse the camera to a page opened from a file on disk; the shape then stays empty.
+
 ## 4. Styles and scripts
 
 - The theme's CSS loads first, then `deck.css`, then the stylesheets of the blocks the slides
@@ -281,7 +385,8 @@ this contract works with any editor:
 3. It marks step elements with the class `is-on` when visible. Runtime CSS hides
    `[data-s]:not(.is-on)`.
 4. It never inserts, removes or moves nodes inside a slide, except inside a running interactive
-   block, which it restores when the block stops. It gives each web embed a `srcdoc`
+   block, which it restores when the block stops, and the one `<video data-camera-feed>` it adds to
+   a camera element while that shows the live camera. It gives each web embed a `srcdoc`
    placeholder until the embed plays.
 5. It exposes `window.deck`:
 
@@ -304,6 +409,12 @@ this contract works with any editor:
      refresh(): void                              // re-read the DOM after an editor changed it
      block(name: string, setup: (element: HTMLElement, api: BlockApi) => void | (() => void)): void
      setBlockState(id: string, state: unknown): void  // apply a relayed state without echoing it
+     readonly travel: 'cut' | 'fly'                // how present mode moves between slides
+     setTravel(value: 'cut' | 'fly'): void         // change it for this showing only
+     readonly mapOpen: boolean                     // the map overview is showing
+     map(open?: boolean): void                     // open or close the map overview; no argument toggles
+     setLens(point: { x: number; y: number } | null): void  // a host's pointer as fractions of the slide, or null
+     readonly ink: DeckInk                        // presenter's ink, see below
    }
    ```
 
@@ -316,21 +427,41 @@ this contract works with any editor:
    - `print`: every slide that is not hidden is laid out one per page, all steps shown.
 6. It fires bubbling DOM events on the slide element: `deck:slide` (detail `{ id, index }`) when
    a slide becomes current and `deck:step` (detail `{ id, step, steps, direction }`) when its
-   step changes. A route change fires bubbling `deck:route` on `main.deck` with detail `{ route }`. The return stack emits bubbling `deck:history` on the same element, including when Back consumes a caller at the current position. An off-route slide has current index −1.
+   step changes. A route change fires bubbling `deck:route` on `main.deck` with detail `{ route }`, and opening or
+   closing the map overview fires bubbling `deck:map` there with detail `{ open }`. The return stack emits bubbling `deck:history` on the same element, including when Back consumes a caller at the current position. An off-route slide has current index −1.
 7. A block's `setState` fires bubbling `deck:block-state` (detail `{ id, state }`) on the block
    element.
-8. The mode can be set at load with the URL query `?mode=present|edit|print|scroll`, and the start
+8. Ink: in present mode the presenter can draw over the slides. The runtime draws in one
+   `svg.deck-ink` layer outside `main.deck`, holds strokes in memory only and never writes them
+   into the deck. A stroke is `{ id, slide, key, colour, points }`: `key` is the `data-k` of the
+   element under the start of the stroke (empty for the slide itself), `colour` is 0 for the
+   slide's `--accent` or 1 for a colour that contrasts with the slide's background, and `points`
+   are x, y pairs as fractions of that element's box. The ink therefore follows the element
+   when steps, resizing or a Morph move it, hides while the element is hidden, and appears on
+   a Morph destination that has the same key. `deck.ink` has `drawing` and `colour`,
+   `set({ drawing?, colour? })`, `pointer(phase, x, y)` (a host drawing for a pointer it tracks,
+   in client coordinates), `undo()`, `clearSlide()` and `apply(change)` (a relayed change, not
+   echoed). Drawing fires bubbling `deck:ink` on `main.deck` with a change
+   (`{ type: 'stroke', stroke }` or `{ type: 'remove', ids }`), and switching the pen or colour
+   fires `deck:ink-mode` with `{ drawing, colour }`.
+9. The mode can be set at load with the URL query `?mode=present|edit|print|scroll`, and the start
    slide with the hash `#<data-id>` or `#<data-id>/<step>`.
 
 Open `?blocks=live` to run interactive blocks in any mode except print, or `?blocks=static` to
 keep them still. A host can set the same switch as `data-blocks="live|static"` on `<html>`.
+
+Camera elements go live in present mode. A host can set `data-cameras="live"` on `<html>` to show
+them in edit mode too (the editor's **Show camera**), or `data-cameras="off"` to keep them still in
+any mode. `?camera=<name>` or `data-camera-device="<name>"` on `<html>` picks a camera by the name the
+browser gives it; otherwise the system default is used.
 
 Open `?route=brief` to start on a named route. On HTTP(S), switching routes updates the current address for sharing or reloading. Scroll, loop, print and slide numbers follow it.
 Open `?mode=scroll#arrival` to read from a particular slide. The **Scroll view** link at
 the lower right switches modes and keeps the current slide in the address. Hover there or
 Tab to the link on a desktop. Touch devices show it directly. A page loaded with a `control`
 parameter (a host such as the app's Stage drives it) has no link, so a click near the corner
-during a talk cannot change the view.
+during a talk cannot change the view. With `control=glance` (the app's live thumbnails) step
+effects and the deck's own animations run, but the page never loops.
 
 Open `?loop` to self-play at the deck interval, or `?loop=2.5` to supply seconds in the URL.
 A slide override takes precedence over either interval. Each tick advances one step or
@@ -341,9 +472,43 @@ Morph, step effects and autoplay. Scroll view remains available as a static read
 
 Keyboard in present mode: Right, Down, Space, PageDown and click go forward; Left, Up, PageUp go
 back; Home and End jump; `F` toggles full screen; `N` opens the speaker view (notes, next
-slide, timer) in a second window. Inside an interactive block, keys belong to the block,
+slide, timer) in a second window; `M` opens and closes the map of the talk; `L` switches lens layers off and on;
+`D` turns the ink pen on and off (while it is on, a click draws instead of advancing), `X` switches the ink colour,
+`Z` removes the slide's last stroke and Shift+`Z` clears the slide's ink. Inside an interactive block, keys belong to the block,
 except that PageDown and PageUp (what presentation clickers send) still move the deck outside
 text fields, and Escape returns focus to the deck.
+
+### Fly across the map
+
+With `"travel": "fly"` in deck.json, present mode lays the slides of the current route on one
+plane: in order along a path of rows that snake (left to right, then right to left), with even
+gaps, about as many rows as columns. A slide with Morph from the previous slide sits exactly on
+it, so the camera stays still while the Morph plays. Off-route slides that a slide link reaches
+(an appendix), and off-route slides already visited, form a group below the path. Hidden slides
+that nothing links to are not on the map. Switching route lays the path out again.
+
+Next and Previous move the camera to the neighbouring slide in about 700 ms, eased in and out.
+A slide link, Back, or a move of more than two slides pulls the camera back a little, crosses
+and comes in. Click steps work as before and do not move the camera. With reduced motion the
+slides cross-fade instead. Only the slide the camera rests on runs CSS animations; other slides
+are still, out of keyboard reach (`inert`), and their audio and video pause. Interactive blocks
+keep running as they do on hidden slides in a cut deck, and web embeds load one slide either
+side of the current one, as before.
+
+`M`, a pinch out on a trackpad, or `deck.map()` pulls the camera back until the whole map fits,
+in any present-mode deck (a deck that cuts lays out the map just for the overview). A thin line
+joins the route in order, the current slide is outlined and visited slides are dimmer. The
+arrow keys move the outline, Enter or a click flies in to that slide (an off-route slide is a
+jump, so Back returns), and `M` or Escape flies back. Next, Previous and other navigation from
+the map also fly in. A label names the route and the outlined slide.
+
+Reader (scroll) mode, loop playback, hosts' previews (`?control=preview` or `capture`), edit and
+print ignore `travel`; static exports (PDF, PNG and PowerPoint pictures) show each slide alone as
+before. A host can override the setting with `?travel=cut` or `?travel=fly`. The runtime marks the
+plane with `data-plane` on `<html>` (and `data-overview` while the map shows), each placed slide
+with `data-on-map` and the `--map-x` and `--map-y` custom properties, and the camera with
+`--camera-x`, `--camera-y` and `--camera-zoom` on `main.deck`. A background on `.deck` itself does
+not show on the plane; put backgrounds on slides.
 
 ## 6. Vars
 
@@ -385,7 +550,10 @@ child; local asset paths exist. `slidewright lint` reports each problem with its
 slide id. Every `data-block` names a slug whose `blocks/<name>.js` exists; a script in
 `blocks/` that no slide uses is a warning. Embed addresses must be `https:` (or `http:` on
 this computer) without credentials; an origin missing from `embeds` or a missing `sandbox` is
-a warning. Route ids must be unique, every referenced route must exist, and every named route must include at least one visible slide.
+a warning. A second or nested lens layer on a slide, a `data-lens-over` that names no element
+on the slide, an unknown `data-lens-shape`, `data-frame` or `data-focus`, and a tilt outside
+±30 degrees are warnings. `data-camera-shape` other than `circle`, `rounded` or `rectangle`, and
+`data-camera-mirror` other than `on` or `off`, are warnings. Route ids must be unique, every referenced route must exist, and every named route must include at least one visible slide. `travel`, when present, is `"cut"` or `"fly"`.
 
 ## Tool files
 

@@ -669,6 +669,30 @@ export class DeckSession {
     })
   }
 
+  setTravel(travel: 'cut' | 'fly') {
+    return this.run(async () => {
+      if (this.dialect.id !== 'slidewright' || (travel !== 'cut' && travel !== 'fly')) throw new Error('Expected "cut" or "fly" for a Slidewright deck.')
+      await this.external('deck.json', true)
+      const source = await this.files.read('deck.json')
+      if ((parseManifest(source).travel ?? 'cut') === travel) return
+      // Cutting is the default, so it leaves no field behind.
+      const json = updateManifest(source, { travel: travel === 'fly' ? 'fly' : undefined })
+      await this.change(this.snapshot().set('deck.json', Buffer.from(json)), 'Change how slides move', true)
+    })
+  }
+
+  /** deck.json "focus": "step" softens earlier click steps on every slide that does not say otherwise. */
+  setDeckFocus(on: boolean) {
+    return this.run(async () => {
+      if (this.dialect.id !== 'slidewright') throw new Error('Only Slidewright decks keep deck-wide step focus.')
+      await this.external('deck.json', true)
+      const source = await this.files.read('deck.json')
+      if ((parseManifest(source).focus === 'step') === on) return
+      const json = updateManifest(source, { focus: on ? 'step' : undefined })
+      await this.change(this.snapshot().set('deck.json', Buffer.from(json)), on ? 'Soften earlier steps' : 'Keep earlier steps sharp', true)
+    })
+  }
+
   rename(title: string) {
     return this.run(() => this.editFiles('Rename deck', async deck => {
       if (!deck.setTitle) throw new Error('Rename the deck in its source file.')
@@ -732,7 +756,10 @@ export class DeckSession {
 
   private async savePending() {
     clearTimeout(this.timer)
-    const paths = new Set([...this.saved.keys(), ...this.bytes.keys()])
+    // The slides reference the other files (block scripts, styles), so on disk they never point at a missing
+    // file: new and changed files land first, then the slides, and removed files go last.
+    const order = (path: string) => !this.bytes.has(path) ? 2 : this.deck.slides.watch.includes(path) ? 1 : 0
+    const paths = [...new Set([...this.saved.keys(), ...this.bytes.keys()])].sort((a, b) => order(a) - order(b))
     for (const path of paths) {
       const before = this.bytes.get(path)
       if (equal(before, this.saved.get(path))) continue

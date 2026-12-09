@@ -76,7 +76,7 @@ export function Toolbar() {
       {tool('zoom', 'Zoom', state.sorter ? [] : zoomMenu())}
       {tool('newSlide', 'Add Slide', entries.filter(c => c.menu === 'Slide from Template'))}
       {!layout.hidden.includes('text') && <i className="divider" />}
-      {tool('text', 'Text')}{tool('image', 'Image')}{tool('addWithClaude', 'Add', undefined, 'Ask Claude to add something to this slide')}
+      {tool('text', 'Text')}{tool('image', 'Image')}{tool('addWithClaude', 'Add +', undefined, 'Type what you want and Claude adds it to this slide')}
       <i className="divider" />
       <div className="split">{tool('presentCurrent', 'Play')}
         <button className="split-arrow" aria-label="Playback options" aria-haspopup="menu" title="Playback options" disabled={!present.some(c => c.enabled)}

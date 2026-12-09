@@ -1,0 +1,38 @@
+.compare { display: grid; gap: 4px; min-width: 0; }
+.compare-bar { display: flex; align-items: center; gap: 6px; min-height: 22px; font-size: 11px; }
+.compare-bar small { color: var(--quiet); }
+.compare-switch { display: inline-flex; }
+.compare-switch button { padding: 1px 7px; font-size: 11px; border-radius: 0; }
+.compare-switch button:first-child { border-radius: 5px 0 0 5px; }
+.compare-switch button:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
+.compare-open { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; padding: 1px 7px; font-size: 11px; }
+.compare-picture { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--line); background: var(--canvas); border-radius: 2px; }
+.compare-picture.wipe { cursor: ew-resize; touch-action: none; user-select: none; }
+.compare-picture img, .compare-picture iframe { display: block; width: 100%; height: 100%; object-fit: contain; border: 0; pointer-events: none; }
+.compare-layer { position: absolute; inset: 0; }
+.compare-before { clip-path: inset(0 calc(100% - var(--wipe)) 0 0); }
+.compare-placeholder { display: grid; place-items: center; height: 100%; padding: 6px; font-size: 11px; color: var(--quiet); }
+.compare-label { position: absolute; top: 5px; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  color: #fff; background: #000a; pointer-events: none; }
+.compare-label.start { left: 5px; }
+.compare-label.end { right: 5px; }
+.compare-divider { position: absolute; top: 0; bottom: 0; left: var(--wipe); width: 17px; margin-left: -8px; cursor: ew-resize; }
+.compare-divider::before { content: ''; position: absolute; top: 0; bottom: 0; left: 8px; width: 1px; background: #fff; box-shadow: 0 0 0 .5px #0006; }
+.compare-divider::after { content: ''; position: absolute; top: 50%; left: 2px; width: 11px; height: 26px; margin-top: -13px;
+  border-radius: 6px; background: #fff; box-shadow: 0 1px 4px #0006; }
+.compare-divider:focus-visible { outline: none; }
+.compare-divider:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
+.compare-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.compare-pair figure { margin: 0; min-width: 0; }
+.compare-pair figcaption { font-size: 11px; color: var(--quiet); margin-bottom: 2px; }
+
+.compare-large { width: fit-content; inset: 0; margin: auto; max-width: none; max-height: none; padding: 14px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 45px var(--shadow); }
+.compare-large::backdrop { background: var(--backdrop); }
+.compare-large[open] { animation: compare-open 160ms ease-out; }
+.compare-large header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.compare-large h2 { font-size: 14px; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compare-large header .compare-bar { font-size: 12px; }
+.compare-large > .compare-picture, .compare-large > .compare-pair {
+  width: min(var(--large-width), calc(100vw - 64px), calc((100vh - 110px) * var(--slide-ratio))); }
+@keyframes compare-open { from { opacity: 0; transform: scale(.98); } }

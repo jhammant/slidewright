@@ -1,6 +1,6 @@
 import type { ElementRef } from '@slidewright/core'
 import type { FromAgent, ToAgent } from '../shared/agent-protocol'
-import { capabilities, cleanInline, editable, originalAttributes, patchSlides, refFor, resolveRef, trying } from './dom'
+import { capabilities, cleanInline, editable, layoutRect, originalAttributes, patchSlides, refFor, resolveRef, trying } from './dom'
 import { describe, needsInlineBox, offsetOf, setOffset } from './inspect'
 import { bounds } from './geometry'
 import { clickTarget, contentRoot, groupMembers, isLayer, layerTree, onCanvas, selectMembers } from './selection'
@@ -64,7 +64,7 @@ export function startAgent(origin: string, main: HTMLElement) {
   }
   function draw(box: HTMLElement, el: Element | null, boxes = box === selectionBox ? members : el ? [el] : []) {
     if (!el?.isConnected) { box.style.display = 'none'; return }
-    const { x, y, width, height } = bounds(boxes.map(node => node.getBoundingClientRect()))
+    const { x, y, width, height } = bounds(boxes.map(layoutRect))
     if (box === selectionBox) grip.style.bottom = y < 19 ? 'calc(100% - 19px)' : '100%'
     Object.assign(box.style, { display: 'block', left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' })
   }
@@ -74,6 +74,8 @@ export function startAgent(origin: string, main: HTMLElement) {
     const allowed = (el: Element) => el.closest('section.slide')?.hasAttribute('data-active') && (fromLayers ? isLayer(el) : onCanvas(el))
     members = selectMembers(members.filter(allowed), els.filter(allowed), toggle)
     selected = members[0] ?? null
+    // A lens layer is hidden on the canvas until it, or something inside it, is selected.
+    document.documentElement.toggleAttribute('data-lens-edit', !!members.length && members.every(el => el.closest('[data-lens]')))
     grip.textContent = members.length > 1 ? members.length + ' elements' : selected?.getAttribute('data-k') ?? selected?.localName ?? ''
     for (const handle of selectionBox.querySelectorAll<HTMLElement>('[data-handle]')) {
       handle.style.display = members.length === 1 && selected && onCanvas(selected) ? '' : 'none'
@@ -309,6 +311,12 @@ export function startAgent(origin: string, main: HTMLElement) {
         if (msg.value) document.documentElement.dataset.blocks = 'live'
         else delete document.documentElement.dataset.blocks
         requestAnimationFrame(redraw)
+        break
+      case 'showCamera':
+        if (msg.device) document.documentElement.dataset.cameraDevice = msg.device
+        else delete document.documentElement.dataset.cameraDevice
+        if (msg.value) document.documentElement.dataset.cameras = 'live'
+        else delete document.documentElement.dataset.cameras
         break
       case 'showAllSteps':
         if (msg.value) document.documentElement.dataset.steps = 'all'

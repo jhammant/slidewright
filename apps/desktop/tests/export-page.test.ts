@@ -31,7 +31,7 @@ it('runs the inlined player and deck script at a file URL with only visible slid
   player.goto('landmarks', 3)
 
   expect(win.location.protocol).toBe('file:')
-  expect(player.count).toBe(9)
+  expect(player.count).toBe(10)
   expect(win.document.querySelectorAll('aside.notes')).toHaveLength(0)
   expect(win.document.querySelector('.crossing-traced')?.getAttribute('data-id')).toBe('landmarks')
   expect(Array.from(win.document.querySelectorAll('img')).every(img => img.src.startsWith('data:'))).toBe(true)
@@ -48,7 +48,7 @@ it('freezes real runtime build states, executes deck hooks and prints notes once
   win.eval('(' + layOutPages.toString() + ')(' + JSON.stringify(pages) + ', true)')
 
   const output = Array.from(win.document.querySelectorAll('.deck > section'))
-  expect(output).toHaveLength(23)
+  expect(output).toHaveLength(28)
   const crossing = output.filter(s => s.getAttribute('data-id') === 'landmarks')
   expect(crossing.map(s => s.getAttribute('data-step'))).toEqual(['0', '1', '2', '3', null])
   expect(crossing.map(s => s.querySelector('[data-k="turn"]')?.classList.contains('is-on'))).toEqual([false, true, false, false, undefined])

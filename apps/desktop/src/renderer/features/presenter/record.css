@@ -1,0 +1,20 @@
+.pr-recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 8px;
+  color: #d92d20;
+  background: color-mix(in srgb, #d92d20 10%, transparent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.pr-recording button { font-weight: 400; }
+.pr-recording-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pr-recording[data-phase="paused"] { color: var(--muted, #6b7280); }
+.pr-recording[data-phase="paused"] .pr-recording-dot { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }

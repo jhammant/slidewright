@@ -7,6 +7,7 @@ import { settingsTabs } from './registry'
 import { sendToAgent } from './agent'
 import { VoiceLanguage } from './features/voice/VoiceLanguage'
 import { VoiceMicrophone } from './features/voice/VoiceMicrophone'
+import { CameraSetting } from './features/camera/CameraSetting'
 
 export function useShellInfo() {
   const [info, setInfo] = useState<ShellInfo>()
@@ -97,6 +98,7 @@ export function SettingsWindow() {
       {info.platform === 'darwin' && <FinderSetting />}
       <VoiceLanguage />
       <VoiceMicrophone />
+      <CameraSetting />
       <div className="folder-setting"><span>New deck folder</span><small>{info.newDeckFolder}</small>
         <button onClick={() => update(window.slidewright.chooseDeckFolder())}>Choose folder…</button></div>
     </> : tab === 'Claude' ? <ClaudeConnection /> : tab === 'Plug-ins' ? <Plugins /> : null}

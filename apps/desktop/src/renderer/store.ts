@@ -11,6 +11,7 @@ export interface EditorState extends AppState {
   anchor: string | null
   layerTree?: Extract<FromAgent, { type: 'layers' }>
   slideSource?: boolean
+  deckMap?: boolean
   deckStyles?: boolean
   elementFromLayers?: boolean
   element: Selection | null

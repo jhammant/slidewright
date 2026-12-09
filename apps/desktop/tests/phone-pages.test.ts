@@ -71,6 +71,15 @@ it('runs the exported deck and follows live builds, holds while paused and catch
   expect(doc.querySelectorAll('script:not([nonce])')).toHaveLength(0)
 })
 
+it('keeps camera elements still on audience phones', () => {
+  const exported = '<!doctype html><html lang="en"><body><main class="deck"><section class="slide" data-id="host">' +
+    '<div data-camera data-k="camera"></div></section></main></body></html>'
+
+  const page = audiencePage(exported)
+
+  expect(page.html).toContain('<html lang="en" data-cameras="off">')
+})
+
 it('removes notes and hidden sections from dialect markup including templates and nested sections', () => {
   const exported = '<main><section>Visible<aside class="other notes">Private line</aside>' +
     '<template><aside class="notes">Private template</aside></template>' +

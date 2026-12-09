@@ -20,7 +20,7 @@ test('a phone drives the Stage, an audience phone follows, and ending the talk c
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'next' }) })
     expect((await post()).status).toBe(204)
     await expect.poll(() => stage.evaluate(() => window.deck.current.id)).toBe('inlet')
-    await expect(presenter.getByText('2 of 9', { exact: true })).toBeVisible()
+    await expect(presenter.getByText('2 of 10', { exact: true })).toBeVisible()
     let events = ''
     while (!events.includes('"slideId":"inlet"')) {
       const { value, done } = await reader.read()

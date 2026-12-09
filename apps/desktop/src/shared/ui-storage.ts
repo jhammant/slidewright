@@ -1,7 +1,7 @@
 /** Only the trusted editor UI shares these values across its isolated Chromium partitions. */
 export function isUiKey(key: string) {
   return key === 'presenter.notesSize' || key === 'slidewright.claude.data-notice.v1' || key === 'slidewright.voice.locale' ||
-    key === 'slidewright.voice.microphone' ||
+    key === 'slidewright.voice.microphone' || key === 'slidewright.compare.mode' || key === 'slidewright.camera' ||
     key.startsWith('slidewright:source:') || key.startsWith('slidewright:styles:')
 }
 

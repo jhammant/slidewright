@@ -45,6 +45,8 @@ export type ToAgent =
   | { type: 'showAllSteps'; value: boolean }
   /** Run interactive blocks and web embeds on the canvas so the author can operate them. */
   | { type: 'tryBlocks'; value: boolean }
+  /** Show the live camera in camera elements on the canvas, from the camera named in Settings when there is one. */
+  | { type: 'showCamera'; value: boolean; device?: string }
   | { type: 'dimSteps'; value: boolean }
   | { type: 'highlight'; refs: ElementRef[] }
   | { type: 'dropTarget'; x: number; y: number; token: number }

@@ -21,7 +21,7 @@ export function layerTree(root: Element): Layer[] {
   const ordered = /flex|grid/.test(layout)
   return Array.from(root.children).filter(isLayer).map((el, index) => {
     const excerpt = el.textContent?.trim().replace(/\s+/g, ' ').slice(0, 36)
-    const name = el.getAttribute('data-k') ?? [el.localName, excerpt].filter(Boolean).join(' · ')
+    const name = el.hasAttribute('data-lens') ? 'Lens layer' : el.getAttribute('data-k') ?? [el.localName, excerpt].filter(Boolean).join(' · ')
     const css = getComputedStyle(el)
     const positioned = !!css.position && css.position !== 'static'
     const z = positioned || ordered ? Number(css.zIndex) || 0 : 0

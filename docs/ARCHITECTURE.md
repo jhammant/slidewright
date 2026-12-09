@@ -76,6 +76,19 @@ Alternatives have independent conversations and working copies. Choosing one pro
 - Layout: toolbar; left navigator (thumbnails; a full-window grid "sorter" view); centre stage
   (the iframe) with the notes editor below; right side panel with tabs (Slide, Format, Steps,
   Claude). Panels are registered in one list so features add a tab without touching the layout.
+- Before and after pictures share one component (`components/Compare.tsx`): the Claude review, the
+  three options, voice review proposals and version history. The After picture sits under the Before
+  picture, which is clipped at a divider (`role="slider"`); a switch remembered in UI storage
+  (`slidewright.compare.mode`) sets them side by side instead. **Open large** shows the same comparison
+  at the stage's fitted size with live pages: the deck at its origin, a Claude working copy under
+  `/__ai/<id>/` and history under `/__history/<version>/`. A native deck's review opens them at the
+  slide's last click step, as its thumbnails show it.
+- Live thumbnails (`features/thumbs/`): after the pointer rests on a thumbnail for 300 ms, one
+  iframe loads `/__page?mode=present&control=glance&blocks=static#<id>` over it. `control=glance`
+  injects the presentation control script (clicks and keys are held back, a black cover until the
+  editor says where to go) and tells the runtime not to loop; step effects and deck animations run.
+  The editor sends `jump` with the step under the pointer and removes the frame when the pointer
+  leaves. **Preview Steps** plays the steps once at one per second from the page's ready message.
 
 ### Editor agent (`src/agent`, built as one classic script)
 
@@ -122,7 +135,11 @@ runtime API, patches changed slide sections and keeps annotations outside the de
 changes reload the pages at their retained position. Rehearsal runs the same navigation model
 with the Presenter’s current preview as its only stage. In a loop the Stage runtime owns the timer and sends the usual slide and step reports. During Morph it reports the destination as soon as navigation starts. Controlled previews disable the playback clock and visual effects.
 
-Interactive blocks run on the Stage and in the Presenter’s current preview (`?blocks=live`); the next preview stays still. The control script reports `deck:block-state` events, and main validates them (slide/key id, JSON of 4 KB or less) before relaying them to the other window, which applies them with `deck.setBlockState` without echoing. The current preview reports block rectangles so the pointing layer can leave holes over them. Main also handles Page Down, Page Up and Escape for the Stage while a web embed has focus, because those keys never reach the deck page.
+With `"travel": "fly"` the Stage page shows the route as one map (FORMAT.md section 5). The Stage URL carries `travel` so the Presenter’s **Fly across the map** switch survives reloads, and the control script relays the player’s `deck:map` event so main knows when the map is open: Escape on the Stage then closes the map instead of leaving full screen, and **View → Map** (enabled for whichever window has focus while presenting) toggles it. In the editor, **View → Map** loads `/__page?mode=present&control=map&blocks=static` over the stage; the same control script opens the player’s map and posts the slide it closes on, which the renderer selects.
+
+Interactive blocks run on the Stage and in the Presenter’s current preview (`?blocks=live`); the next preview stays still. The control script reports `deck:block-state` events, and main validates them (slide/key id, JSON of 4 KB or less) before relaying them to the other window, which applies them with `deck.setBlockState` without echoing. The current preview reports block rectangles so the pointing layer can leave holes over them. On a slide with a lens layer, hovering over the current preview sends the pointer as fractions of the slide, at most every 40 ms, to the preview itself and through main (which checks both values lie in 0 to 1) to the Stage, which calls `deck.setLens`; leaving the preview or the slide sends `null`.
+
+Ink is drawn by the runtime in the Stage or, for the Presenter's pen, in the current preview through `deck.ink.pointer`. Each page's control script reports `deck:ink` changes. Main checks them (`shared/ink.ts`: well-formed ids, at most 2,000 points per stroke and 2,000 strokes per talk), keeps the talk's strokes and relays each change to the other window without echoing it. A reloaded Stage or Presenter gets every stroke back. Main also owns the pen and colour, reported by the Stage's keys or set by the Presenter and the Present menu, and ends the strokes with the presentation. Main also handles Page Down, Page Up and Escape for the Stage while a web embed has focus, because those keys never reach the deck page.
 
 Web embeds are granted per deck folder and origin in `embeds.json` in user data (`features/embeds/`). For a native deck, the protocol adds to `frame-src` only the origins that deck.json lists and the user allowed; a deck with no granted origins gets the unchanged policy. The window’s frame navigation guard admits `about:srcdoc` and allowed embeds only, and `connect-src` and `script-src` never change.
 
@@ -130,6 +147,29 @@ The native Stage reports its route, slide id, build and jump origin. The Present
 route index for the counter and the full slide catalogue for detours and notes. Route choices
 in the editor belong to the document window. Route definitions and slide exclusions belong
 to the deck and participate in the same file history as other source edits.
+
+### Camera and recorded talks
+
+The runtime turns camera elements into live pictures in present mode (`syncCameras` in
+`runtime.js`); the editor's **Show camera** sets `data-cameras="live"` on the canvas page. Each
+document partition answers permission requests through `features/present/media.ts`: a deck page
+gets the camera only when its deck contains a camera element, and the microphone only in the Slides
+window while it records. The app's own pages may list device names. Settings stores the chosen
+camera's name in shared UI storage and main passes it to the Slides window as `?camera=`.
+
+**Record Talk…** starts a presentation whose Slides window, and only that window, has Chromium's
+`CanvasDrawElement` feature (HTML-in-canvas). Its URL carries `record=<width>x<height>`. The control
+script (`src/agent/record.ts`) moves `main.deck` into a `<canvas layoutsubtree>` sized to the
+recording, draws it every frame with `drawElementImage` (which ignores the deck's own fit transform,
+so the picture is the design size scaled to the output) and fits the canvas to the window, so the
+audience sees the same frames. `canvas.captureStream(30)` plus the microphone feed a `MediaRecorder`
+writing fragmented MP4 (H.264 and AAC) with a key frame every second. The page hands each one-second
+fragment to main through the Stage preload, and `features/present/record.ts` appends it to
+`.slidewright/recordings/talk-<time>.mp4`. The state machine in `shared/recording.ts` follows the
+page's reports. Stop and End wait up to three seconds for the last fragment, then the file is moved
+where the user saves it. An interrupted recording stays in the folder, and opening the deck offers
+it. Canvas children are not hit-tested, so slide content is not clickable on a recording Stage;
+cross-origin frames (web embeds) are not painted by `drawElementImage`.
 
 ### Presentation links
 

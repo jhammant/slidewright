@@ -23,6 +23,9 @@ import { readContent, copyToClipboard, hasDeckContent } from './system-clipboard
 import { serveDeck } from './protocol'
 import { embedOrigin, type Op } from '@slidewright/core'
 import { askForEmbeds, type EmbedPermissions } from './features/embeds/permissions'
+import type { MediaRule } from './features/present/media'
+import { hasCameraElement } from '../shared/camera'
+import { offerKeptTalks } from './features/present/record'
 
 interface Services {
   resources: string
@@ -85,6 +88,14 @@ export class DocumentWindow {
     this.decks = deckCommands(() => editor, () => services.recent().map(r => r.path), services.resources,
       services.open, services.defaultFolder, services.pdfPreload, message => this.send('importProgress', message))
     this.requests = this.handlers()
+  }
+
+  /** The camera only for a deck with a camera element (the editor's Show camera, the Slides window); the microphone only while recording. */
+  allowsMedia: MediaRule = (contents, url, kinds) => {
+    const session = this.session
+    if (!session || !url.startsWith('deck://' + session.id + '/')) return false
+    if (contents !== this.editor.webContents && !this.presentation.isStage(contents)) return false
+    return kinds.every(kind => kind === 'video' ? hasCameraElement(session.doc.source) : this.presentation.recordingAudio(contents))
   }
 
   get folder() { return this.session?.dir }
@@ -190,6 +201,7 @@ export class DocumentWindow {
     if (errors.length) this.notice(errors.join('\n'))
     this.thumbs.update()
     await services.opened(next)
+    void offerKeptTalks(next.dir, () => next.state.manifest.title, editor).catch(this.notice)
   }
 
   importFile(file?: string) {
@@ -221,6 +233,7 @@ export class DocumentWindow {
       ...exportCommands(() => editor, deck, (id, message) => send('exportProgress', { id, message })),
       importDeck: () => this.importFile(),
       runtimeSteps: async (id, reload, slide, count) => { if (this.session?.id === id) this.session.runtimeSteps(reload, slide, count) },
+      setTravel: async (id, travel) => { if (this.session?.id === id) await this.session.setTravel(travel) },
       menuState: async commands => { this.menu = commands; services.refreshMenu() },
       nativeMenu: async (items, point) => {
         if (!items.length) return null
@@ -292,6 +305,11 @@ export class DocumentWindow {
       },
       apply: (ops, label) => deck().apply(ops, label),
       rename: title => deck().rename(title),
+      setDeckFocus: (id, on) => {
+        if (deck().id !== id) throw new Error('The open deck has changed.')
+        if (typeof on !== 'boolean') throw new Error('Expected on or off.')
+        return deck().setDeckFocus(on)
+      },
       undo: () => travel(false), redo: () => travel(true),
       insert: (template, at) => deck().insertTemplate(template, at),
       copy: async (ids, elements) => {

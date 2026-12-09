@@ -3,6 +3,7 @@ import { History, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { versionReasons, type VersionInfo, type VersionSlide } from '../../../shared/history'
 import type { DeckState } from '../../../shared/ipc'
 import { useEditor } from '../../store'
+import { Compare } from '../../components/Compare'
 import './history.css'
 
 function describe({ changed, added, removed }: VersionInfo['summary']) {
@@ -15,16 +16,13 @@ function describe({ changed, added, removed }: VersionInfo['summary']) {
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' })
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
 
-function SlidePair({ deck, version, slide }: { deck: DeckState; version: string; slide: VersionSlide }) {
-  return <div className="history-pair">{['Then', 'Now'].map(label => {
-    const then = label === 'Then'
-    const exists = slide.status !== (then ? 'added' : 'removed')
-    const url = 'deck://' + deck.id + '/__history/' + (then ? version : 'current') + '/__page?mode=edit&v=' +
-      (then ? version : deck.revision) + '#' + encodeURIComponent(slide.id)
-    return <figure key={label}><figcaption>{label}</figcaption>{exists ?
-      <iframe key={url} title={label + ' — ' + slide.title} src={url} sandbox="allow-scripts allow-same-origin" inert tabIndex={-1} /> :
-      <p>Slide absent</p>}</figure>
-  })}</div>
+function SlidePair({ deck, version, time: then, slide }: { deck: DeckState; version: string; time: number; slide: VersionSlide }) {
+  const page = (which: string, v: string | number) =>
+    'deck://' + deck.id + '/__history/' + which + '/__page?mode=edit&v=' + v + '#' + encodeURIComponent(slide.id)
+  return <Compare title={slide.title} size={deck.manifest.size!} className="history-pair"
+    note={slide.status === 'added' ? 'Not in this version' : slide.status === 'removed' ? 'Not in the deck now' : undefined}
+    before={slide.status === 'added' ? undefined : { label: time.format(then), name: 'Then — ' + slide.title, page: page(version, version) }}
+    after={slide.status === 'removed' ? undefined : { label: 'Now', name: 'Now — ' + slide.title, page: page('current', deck.revision) }} />
 }
 
 export function HistorySheet({ deck, mode }: { deck: DeckState; mode: 'save' | 'browse' }) {
@@ -116,7 +114,7 @@ export function HistorySheet({ deck, mode }: { deck: DeckState; mode: 'save' | '
           </button></div>)}
         {!versions.length && <p>No saved versions.</p>}
       </nav><section className="history-detail" aria-label="Slides in version">
-        {active && <SlidePair deck={deck} version={version} slide={active} />}
+        {active && selected && <SlidePair key={version + '/' + active.id} deck={deck} version={version} time={selected.time} slide={active} />}
         <div className="history-grid">{slides.map(s => {
           const base = 'deck://' + deck.id
           const src = s.status === 'added' ? (deck.thumbs[s.id] && base + '/__thumb/' + s.id + '?v=' + deck.thumbs[s.id]) :

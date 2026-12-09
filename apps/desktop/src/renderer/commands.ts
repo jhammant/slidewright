@@ -218,7 +218,11 @@ export async function command(name: Command) {
       return
     case 'navigator': case 'sorter':
       await finishEdits()
-      useEditor.setState({ sorter: name === 'sorter', context: null, element: null, hover: null })
+      useEditor.setState({ sorter: name === 'sorter', deckMap: false, context: null, element: null, hover: null })
+      return
+    case 'map':
+      await finishEdits()
+      useEditor.setState({ deckMap: !state.deckMap, sorter: false, context: null, element: null, hover: null })
       return
     case 'allSteps': useEditor.setState({ allSteps: !state.allSteps }); return
     case 'reload':
@@ -301,7 +305,7 @@ export function keyAction(key: string, mod: boolean, shift: boolean) {
     if (next) choose(next, shift)
     return true
   } else if (key === 'Escape') {
-    useEditor.setState({ popup: null, context: null, element: null, find: false })
+    useEditor.setState({ popup: null, context: null, element: null, find: false, deckMap: false })
     return true
   }
   if (!action) return false

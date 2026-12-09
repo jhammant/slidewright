@@ -1,54 +1,41 @@
 import { blockSelector, capabilities, patchSlides, stageElement } from './dom'
+import type { InkChange, InkMode, InkPageCommand } from '../shared/ink'
 import type { Mark, PageCommand, PageReport } from '../shared/presentation'
+import { recordingSurface } from './record'
 
 function annotations(main: HTMLElement) {
   const layer = document.createElement('div')
   layer.style.cssText = 'position:fixed;pointer-events:none;overflow:hidden;z-index:2147483646'
   layer.setAttribute('aria-hidden', 'true')
-  const ns = 'http://www.w3.org/2000/svg'
-  const ink = document.createElementNS(ns, 'svg')
-  ink.style.cssText = 'width:100%;height:100%'
-  ink.setAttribute('viewBox', '0 0 1000 1000')
-  ink.setAttribute('preserveAspectRatio', 'none')
   const dot = document.createElement('span')
   dot.style.cssText = 'position:absolute;width:1.6%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#ff5858;box-shadow:0 0 8px #ff5b5b;opacity:0;transition:opacity .18s'
-  layer.append(ink, dot)
+  layer.append(dot)
   document.body.append(layer)
   function fit() {
-    const { x, y, width, height } = main.getBoundingClientRect()
+    // On the map the plane is larger than the view, so marks follow the slide on screen.
+    const { x, y, width, height } = (main.querySelector(':scope > section.slide[data-active]') ?? main).getBoundingClientRect()
     Object.assign(layer.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' })
   }
   window.addEventListener('resize', () => requestAnimationFrame(fit))
-  let line: SVGPolylineElement | undefined
-  function clear() { ink.replaceChildren(); line = undefined; dot.style.opacity = '0' }
-  function mark(message: Mark) {
-    if (message.type === 'clear') { clear(); return }
-    const { tool, phase, x, y } = message
+  function clear() { dot.style.opacity = '0' }
+  function mark({ phase, x, y }: Mark) {
     if (![x, y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return
     if (phase === 'down') fit()
-    if (tool === 'pointer') {
-      Object.assign(dot.style, { left: x * 100 + '%', top: y * 100 + '%', opacity: phase === 'up' ? '0' : '1' })
-      return
-    }
-    if (phase === 'down') {
-      line = document.createElementNS(ns, 'polyline')
-      line.setAttribute('fill', 'none')
-      line.setAttribute('stroke', '#ff5858')
-      line.setAttribute('stroke-width', '3')
-      line.setAttribute('stroke-linecap', 'round')
-      line.setAttribute('stroke-linejoin', 'round')
-      line.setAttribute('vector-effect', 'non-scaling-stroke')
-      ink.append(line)
-    }
-    if (line) {
-      const point = ink.createSVGPoint()
-      point.x = x * 1000
-      point.y = y * 1000
-      line.points.appendItem(point)
-    }
-    if (phase === 'up') line = undefined
+    Object.assign(dot.style, { left: x * 100 + '%', top: y * 100 + '%', opacity: phase === 'up' ? '0' : '1' })
   }
   return { mark, clear }
+}
+
+/** Ink is drawn by the runtime. Its changes cross to the other presentation window through the host. */
+function inkCommand(message: InkPageCommand) {
+  const ink = window.deck.ink
+  switch (message.type) {
+    case 'ink': ink?.apply(message.change); break
+    case 'inkMode': ink?.set({ drawing: message.drawing, colour: message.colour }); break
+    case 'inkEdit': if (message.action === 'undo') ink?.undo(); else ink?.clearSlide(); break
+    case 'inkPointer':
+      if ([message.x, message.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) ink?.pointer(message.phase, message.x * innerWidth, message.y * innerHeight)
+  }
 }
 
 export function pageController(main: HTMLElement, preview: boolean, report: (message: PageReport) => void) {
@@ -82,6 +69,9 @@ export function pageController(main: HTMLElement, preview: boolean, report: (mes
   document.addEventListener('deck:step', current)
   document.addEventListener('deck:route', current)
   document.addEventListener('deck:history', current)
+  document.addEventListener('deck:map', event => {
+    if (!preview) report({ type: 'map', open: (event as CustomEvent<{ open: boolean }>).detail?.open === true, id: window.deck.current.id })
+  })
   // The Presenter's current preview runs blocks (?blocks=live). Input inside one operates it.
   // This script runs before the player, which applies the same query.
   const live = new URLSearchParams(location.search).get('blocks') === 'live'
@@ -97,6 +87,8 @@ export function pageController(main: HTMLElement, preview: boolean, report: (mes
     const { id, state } = (event as CustomEvent<{ id: string; state: unknown }>).detail ?? {}
     if (typeof id === 'string') report({ type: 'blockState', id, state })
   })
+  document.addEventListener('deck:ink', event => report({ type: 'ink', change: (event as CustomEvent<InkChange>).detail }))
+  if (!preview) document.addEventListener('deck:ink-mode', event => report({ type: 'inkMode', ...(event as CustomEvent<InkMode>).detail }))
   function blockRects() {
     if (!preview || !live) return
     const area = main.getBoundingClientRect()
@@ -143,19 +135,37 @@ export function pageController(main: HTMLElement, preview: boolean, report: (mes
       case 'prev': window.deck.prev(); break
       case 'blank': blank(message.enabled); break
       case 'blockState': window.deck.setBlockState?.(message.id, message.state); break
+      case 'map': window.deck.map?.(message.open); break
+      case 'travel': window.deck.setTravel?.(message.value); break
+      case 'lens': window.deck.setLens?.(message.point); break
       case 'release': {
         const focused = document.activeElement
         if (focused instanceof HTMLElement && focused.closest(blockSelector)) focused.blur()
         break
       }
-      case 'mark': case 'clear': marks.mark(message); break
+      case 'mark': marks.mark(message); break
+      case 'ink': case 'inkMode': case 'inkEdit': case 'inkPointer': inkCommand(message); break
     }
   }
 }
 
+/** The editor's read-only map: the player's map overview, reporting the slide it closes on. */
+function mapPage(origin: string) {
+  document.documentElement.style.backgroundColor = '#202625'
+  window.addEventListener('DOMContentLoaded', async () => {
+    await window.deckReady
+    document.addEventListener('deck:map', event => {
+      if ((event as CustomEvent<{ open: boolean }>).detail?.open) return
+      window.parent.postMessage({ type: 'map', open: false, id: window.deck.current.id } satisfies PageReport, origin)
+    })
+    window.deck.map?.(true)
+  }, { once: true })
+}
+
 const origin = document.currentScript?.getAttribute('data-editor-origin')
 const main = stageElement()
-if (main && origin) {
+if (main && origin && new URLSearchParams(location.search).get('control') === 'map') mapPage(origin)
+else if (main && origin) {
   const preview = window.parent !== window
   if (!preview) document.title += ' - Slides'
   const stage = window.stageControl
@@ -165,12 +175,13 @@ if (main && origin) {
   }
   // The script precedes the runtime. Access its API only after page initialization.
   const receive = pageController(main, preview, report)
+  const record = preview ? undefined : recordingSurface(main, report)
   window.addEventListener('DOMContentLoaded', async () => {
     await window.deckReady
     if (preview) window.addEventListener('message', (e: MessageEvent<PageCommand>) => {
       if (e.source === window.parent && e.origin === origin && e.data) receive(e.data)
     })
-    else stage?.on(receive)
+    else stage?.on(message => message.type === 'record' ? record?.(message) : receive(message))
     report({ type: 'ready' })
   }, { once: true })
 }

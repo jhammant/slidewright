@@ -14,7 +14,7 @@ test.describe('Save, Package and Add', () => {
 
   test('Add asks Claude for something new on the current slide and leaves the file alone until it is accepted', async ({ editor: { page, disk, before } }) => {
     await page.locator('[data-slide-id="welcome"]').click()
-    await page.getByRole('button', { name: 'Add', exact: true }).click()
+    await page.getByRole('button', { name: 'Add +', exact: true }).click()
     const ask = page.getByRole('dialog', { name: 'Ask Claude' })
     await expect(ask.getByText('Add to this slide…', { exact: true }).first()).toBeVisible()
     await ask.getByLabel('Message Claude').fill('A line saying tide tables cover the whole week')

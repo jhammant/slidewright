@@ -7,6 +7,10 @@ import type { DeckRoute, DeckFiles, LintIssue, LintSeverity } from './types.js'
 
 export { lintManifest }
 
+const frames = new Set(['laptop', 'phone', 'browser'])
+
+const cameraShapes = new Set(['circle', 'rounded', 'rectangle'])
+
 /** `embeds` lists the manifest's allowed origins. Omit it to skip that check. */
 export function lintSlides(source: string, routes?: DeckRoute[], embeds?: string[]): LintIssue[] {
   const issues: LintIssue[] = []
@@ -51,11 +55,16 @@ export function lintSlides(source: string, routes?: DeckRoute[], embeds?: string
     if (seconds !== undefined && !(Number.isFinite(Number(seconds)) && Number(seconds) > 0)) {
       report('invalid-slide-duration', 'data-duration-seconds must be positive', node, 'data-duration-seconds')
     }
+    const focus = attr(node, 'data-focus')
+    if (focus !== undefined && focus !== 'step' && focus !== 'none') {
+      report('bad-focus', 'data-focus is "step" or "none"', node, 'data-focus', 'warning')
+    }
     if (new Set(omitted).size !== omitted.length) report('duplicate-route-reference', 'List each excluded route once', node, 'data-exclude-routes')
     if (routes) {
       for (const id of omitted) if (!known.has(id)) report('unknown-route', 'Unknown route ' + id, node, 'data-exclude-routes')
     }
     const keys = new Set<string>()
+    const lenses: Element[] = []
     const morphKeys = new Set<string>()
     const nonPresenting = new Set<Element>()
     let hasNotes = false
@@ -95,12 +104,44 @@ export function lintSlides(source: string, routes?: DeckRoute[], embeds?: string
         }
         if (attr(el, 'sandbox') === undefined) report('embed-sandbox', 'Give the embed a sandbox attribute.', el, undefined, 'warning')
       }
+      if (attr(el, 'data-lens') !== undefined) {
+        lenses.push(el)
+        if (el.parentNode !== node) report('nested-lens', 'A lens layer must be a direct child of its slide', el, 'data-lens', 'warning')
+        if (lenses.length === 2) report('multiple-lens-layers', 'A slide shows only its first lens layer', el, 'data-lens', 'warning')
+        const size = attr(el, 'data-lens-size')
+        if (size !== undefined && !(Number(size) > 0)) report('bad-lens-size', 'data-lens-size must be a positive number of pixels', el, 'data-lens-size', 'warning')
+        const shape = attr(el, 'data-lens-shape')
+        if (shape !== undefined && shape !== 'circle' && shape !== 'square') report('bad-lens-shape', 'data-lens-shape is "circle" or "square"', el, 'data-lens-shape', 'warning')
+      }
+      const frame = attr(el, 'data-frame')
+      if (frame !== undefined && !frames.has(frame)) report('bad-frame', 'data-frame is "laptop", "phone" or "browser"', el, 'data-frame', 'warning')
+      for (const [, axis, value] of (attr(el, 'style') ?? '').matchAll(/--tilt-([xy])\s*:\s*([^;]*)/g)) {
+        const degrees = /^(-?\d+(?:\.\d+)?)deg$/.exec(value!.trim())?.[1]
+        if (degrees === undefined || Math.abs(Number(degrees)) > 30) {
+          report('bad-tilt', '--tilt-' + axis + ' takes degrees from -30deg to 30deg', el, 'style', 'warning')
+        }
+      }
       const fx = attr(el, 'data-fx')
       if (fx !== undefined && !effects.has(fx)) report('bad-effect', `Unknown step effect "${fx}"`, el, 'data-fx')
+      const shape = attr(el, 'data-camera-shape')
+      if (shape !== undefined && !cameraShapes.has(shape)) {
+        report('bad-camera-shape', `Unknown camera shape "${shape}". Use circle, rounded or rectangle.`, el, 'data-camera-shape', 'warning')
+      }
+      const mirror = attr(el, 'data-camera-mirror')
+      if (mirror !== undefined && mirror !== 'on' && mirror !== 'off') {
+        report('bad-camera-mirror', `Camera mirror is "on" or "off", not "${mirror}"`, el, 'data-camera-mirror', 'warning')
+      }
       if (isNotes(el)) {
         if (el.parentNode !== node) report('nested-notes', 'Notes must be a direct child of the slide', el)
         if (hasNotes) report('duplicate-notes', 'Slide has multiple notes asides', el)
         hasNotes = true
+      }
+    }
+    for (const layer of lenses) {
+      const over = attr(layer, 'data-lens-over')
+      const inside = new Set(walk(layer))
+      if (over !== undefined && ![...walk(node)].some(el => !inside.has(el) && attr(el, 'data-k') === over)) {
+        report('lens-target-missing', 'data-lens-over names no element on this slide: ' + over, layer, 'data-lens-over', 'warning')
       }
     }
     // The default player morphs between source neighbours. A named cut uses its visible sequence.

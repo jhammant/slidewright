@@ -31,7 +31,9 @@ export async function captureSlide(window: BrowserWindow, id: string, allSteps =
     else delete document.documentElement.dataset.steps
     window.deck.goto(${JSON.stringify(id)}, ${Number.isSafeInteger(step) ? step : 0})
     Promise.all([document.fonts.ready, ...Array.from(document.querySelectorAll('section[data-active] img'), img => img.decode().catch(() => {}))]).then(() => new Promise(resolve => {
-      const timer = setTimeout(() => resolve(true), 250)
+      // Two frames put the slide on the surface that capturePage copies. On a busy machine they can take
+      // far longer than usual; giving up early would publish the previous slide's picture under this slide's name.
+      const timer = setTimeout(() => resolve(true), 3000)
       requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(true) }))
     }))
   `)

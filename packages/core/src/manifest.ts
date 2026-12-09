@@ -88,7 +88,13 @@ function inspect(text: string) {
       if (parsed.embeds !== undefined && (!Array.isArray(parsed.embeds) || !parsed.embeds.every(validEmbedEntry))) {
         issue('invalid-embeds', 'embeds must list exact origins such as "https://demo.example.com" (http only for localhost)', 'embeds')
       }
+      if (parsed.focus !== undefined && parsed.focus !== 'step' && parsed.focus !== 'none') {
+        issue('invalid-focus', 'focus must be "step" or "none"', 'focus')
+      }
       if (loop !== undefined && typeof loop !== 'boolean') issue('invalid-loop', 'loop must be true or false', 'loop')
+      if (parsed.travel !== undefined && parsed.travel !== 'cut' && parsed.travel !== 'fly') {
+        issue('invalid-travel', 'travel must be "cut" or "fly"', 'travel')
+      }
       if (loopSeconds !== undefined && (typeof loopSeconds !== 'number' || !Number.isFinite(loopSeconds) || loopSeconds <= 0)) {
         issue('invalid-loop-seconds', 'loopSeconds must be a positive number', 'loopSeconds')
       }

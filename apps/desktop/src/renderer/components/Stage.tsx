@@ -9,6 +9,9 @@ import { registerStageEditor } from '../drafts'
 import { agentKey, perform } from '../commands'
 import { useEditor } from '../store'
 import { receivePin, voiceAgentMessages } from '../features/voice/store'
+import { DeckMap } from '../features/map/DeckMap'
+import { LensChip } from '../features/lens/LensChip'
+import { cameraMessage, useCamera } from '../features/camera/store'
 
 function hasInspectorValues(value: Selection) {
   const strings = (map: Record<string, string>) => map && typeof map === 'object' &&
@@ -93,6 +96,7 @@ export function Stage() {
           if (state.deck?.dialect?.preview !== 'reload') post({ type: 'patch', order: state.deck!.patch.order, html: state.preview ?? state.html })
           post({ type: 'showAllSteps', value: state.allSteps })
           if (state.tryBlocks) post({ type: 'tryBlocks', value: true })
+          if (useCamera.getState().show) post(cameraMessage(true))
           post({ type: 'dimSteps', value: state.inspector && state.tab === 'steps' })
           if (state.active) post({ type: 'goto', id: state.active, step: state.step })
           if (state.element) post({ type: 'selectRefs', refs: selectionItems(state.element).map(s => s.ref), fromLayers: state.elementFromLayers })
@@ -196,8 +200,9 @@ export function Stage() {
       <div className="frame-wrap" onDragEnter={e => { if (e.dataTransfer.types.includes('Files')) setFileOver(true) }}>
         {(deck.dialect?.preview === 'reload' && visibleUrl && visibleUrl !== url && visibleUrl.startsWith(origin + '/')
           ? [visibleUrl, url] : [url]).map(src => <iframe key={src} ref={src === url ? frame : undefined} src={src}
-          title={src === url ? 'Slide preview' : 'Previous preview'} sandbox="allow-scripts allow-same-origin"
+          title={src === url ? 'Slide preview' : 'Previous preview'} sandbox="allow-scripts allow-same-origin" allow="camera"
           style={{ width: width * scale, height: height * scale, ...(src !== url && { position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }) }} />)}
+        <LensChip />
         {fileOver && <div className="file-drop" aria-label="Drop image on slide" onDragOver={e => e.preventDefault()}
           onDragLeave={() => setFileOver(false)} onDrop={e => {
             e.preventDefault()
@@ -211,5 +216,6 @@ export function Stage() {
           }} />}
       </div>
     </div></div>
+    <DeckMap />
   </section>
 }

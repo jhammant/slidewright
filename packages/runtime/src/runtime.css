@@ -47,9 +47,30 @@ main.deck > section.slide {
     transform-origin: center;
   }
 
-  html:not([data-mode="print"], [data-mode="scroll"]) .deck > .slide:not([data-active], [data-morph-out]) {
+  html:not([data-mode="print"], [data-mode="scroll"]) .deck > .slide:not([data-active], [data-morph-out], [data-on-map]) {
     display: none !important;
   }
+
+  /* Fly across the map: main.deck is a plane holding the route's slides at their spots, and the
+     camera is its transform. The runtime sets the spots and the camera as custom properties. */
+  html[data-plane] main.deck {
+    transform-origin: 0 0;
+    transform: scale(calc(var(--deck-scale, 1) * var(--camera-zoom, 1)))
+      translate(calc(var(--camera-x, 0) * -1px), calc(var(--camera-y, 0) * -1px));
+    background: none;
+  }
+  html[data-plane] main.deck > section.slide[data-on-map] {
+    position: absolute;
+    inset: auto;
+    left: calc(var(--map-x, 0) * 1px);
+    top: calc(var(--map-y, 0) * 1px);
+    margin: 0;
+  }
+  html[data-plane] main.deck > .slide[data-map-under]:not([data-active]) { visibility: hidden; }
+  /* Only the slide the camera rests on moves. */
+  html[data-plane] main.deck > .slide:not([data-active]) *,
+  html[data-overview] main.deck > .slide * { animation-play-state: paused !important; }
+  html[data-overview] main.deck > .slide[data-visited]:not([data-active]) { opacity: .55; }
 
   html:not([data-mode="print"], [data-mode="scroll"]) .deck [data-s]:not(.is-on) {
     visibility: hidden;
@@ -126,6 +147,158 @@ main.deck {
   }
 }
 
+.deck-map {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: #f2f6f5;
+  font: 15px/1.4 system-ui, sans-serif;
+}
+.deck-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.deck-map path {
+  fill: none;
+  stroke: rgb(242 246 245 / .5);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.deck-map-pick, .deck-map-here {
+  position: absolute;
+  box-sizing: border-box;
+}
+.deck-map-pick { outline: 3px solid #f2f6f5; outline-offset: 5px; }
+.deck-map-here { outline: 1px dashed rgb(242 246 245 / .75); outline-offset: 5px; }
+.deck-map-label {
+  position: absolute;
+  top: .75rem;
+  left: .75rem;
+  max-width: calc(100% - 1.5rem);
+  margin: 0;
+  padding: .35rem .7rem;
+  border-radius: .35rem;
+  background: rgb(22 28 27 / .85);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck-map { animation: deck-fade 200ms ease-out 560ms backwards; }
+  .deck-map-pick { transition: left 150ms ease-out, top 150ms ease-out; }
+}
+
+/* Lens layers (FORMAT.md 3.7). Hidden except inside the lens while presenting, and whole
+   while the editor marks it for editing (data-lens-edit on the root). */
+.deck > .slide > [data-lens] {
+  position: absolute;
+  left: var(--lens-left, 0);
+  top: var(--lens-top, 0);
+  width: var(--lens-width, 100%);
+  height: var(--lens-height, 100%);
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 3;
+  pointer-events: none;
+}
+:where(.deck > .slide > [data-lens]) { background: inherit; }
+html:not([data-lens-edit]) .deck > .slide > [data-lens]:not(.lens-on),
+html[data-lens-edit] .deck > .slide:not([data-active]) > [data-lens],
+html:not([data-mode="present"], [data-mode="edit"]) .deck > .slide > [data-lens] {
+  display: none !important;
+}
+.deck > .slide > [data-lens].lens-on {
+  clip-path: circle(calc(var(--lens-size, 260px) / 2) at var(--lens-x, 50%) var(--lens-y, 50%));
+}
+.deck > .slide > [data-lens][data-lens-shape="square"].lens-on {
+  clip-path: inset(calc(var(--lens-y) - var(--lens-size) / 2) calc(100% - var(--lens-x) - var(--lens-size) / 2)
+    calc(100% - var(--lens-y) - var(--lens-size) / 2) calc(var(--lens-x) - var(--lens-size) / 2) round calc(var(--lens-size) * .12));
+}
+/* A thin ring just inside the clip, so the lens reads as a lens on light and dark slides. */
+.deck > .slide > [data-lens].lens-on::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--lens-x) - var(--lens-size) / 2);
+  top: calc(var(--lens-y) - var(--lens-size) / 2);
+  width: var(--lens-size);
+  height: var(--lens-size);
+  box-sizing: border-box;
+  border: 3px solid rgb(255 255 255 / .92);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / .35), inset 0 0 24px rgb(0 0 0 / .14);
+  pointer-events: none;
+}
+.deck > .slide > [data-lens][data-lens-shape="square"].lens-on::after { border-radius: calc(var(--lens-size) * .12); }
+html[data-mode="present"][data-lens-slide] main.deck { touch-action: none; }
+html[data-mode="edit"][data-lens-edit] .deck > .slide[data-active] > [data-lens] { background-color: transparent; }
+html[data-mode="edit"][data-lens-edit] .deck > .slide[data-active] > :not([data-lens], aside.notes) { opacity: .3; }
+@media print {
+  .deck > .slide > [data-lens] { display: none !important; }
+}
+
+/* Device frames and tilt (FORMAT.md 3.8). Drawn with the element's own border, background and
+   shadow, so they work on images, video and embedded pages. The runtime sets --frame-unit to a
+   hundredth of the element's width. */
+.deck .slide :is([data-frame], [style*="--tilt-"]) {
+  transform: perspective(calc(var(--frame-unit, 8px) * 400)) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
+}
+.deck .slide [data-frame] {
+  --frame-u: var(--frame-unit, 8px);
+  --frame-body: var(--frame-bezel, color-mix(in srgb, var(--ink, #1f2426) 90%, var(--paper, #f5f6f6)));
+  --frame-trim: var(--frame-detail, color-mix(in srgb, var(--ink, #1f2426) 45%, var(--paper, #f5f6f6)));
+  --frame-face: var(--frame-screen, var(--paper, #f5f6f6));
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  box-shadow: 0 calc(var(--frame-u) * 1.4) calc(var(--frame-u) * 4) rgb(0 0 0 / .2);
+}
+.deck .slide [data-frame="phone"] {
+  border-width: calc(var(--frame-u) * 3.4);
+  border-radius: calc(var(--frame-u) * 12);
+  background:
+    linear-gradient(var(--frame-trim), var(--frame-trim)) center calc(var(--frame-u) * 1.3) / 22% calc(var(--frame-u) * .9) no-repeat border-box,
+    linear-gradient(var(--frame-face), var(--frame-face)) padding-box,
+    linear-gradient(var(--frame-body), var(--frame-body)) border-box;
+}
+.deck .slide [data-frame="laptop"] {
+  border-width: calc(var(--frame-u) * 2.2) calc(var(--frame-u) * 2.2) calc(var(--frame-u) * 5.2);
+  border-radius: calc(var(--frame-u) * 2.4) calc(var(--frame-u) * 2.4) calc(var(--frame-u) * .8) calc(var(--frame-u) * .8);
+  background:
+    linear-gradient(var(--frame-trim), var(--frame-trim)) bottom / 100% calc(var(--frame-u) * 2.2) no-repeat border-box,
+    linear-gradient(var(--frame-face), var(--frame-face)) padding-box,
+    linear-gradient(var(--frame-body), var(--frame-body)) border-box;
+}
+.deck .slide [data-frame="browser"] {
+  --frame-bar: var(--frame-chrome, color-mix(in srgb, var(--paper, #f5f6f6) 84%, var(--ink, #1f2426)));
+  border-width: calc(var(--frame-u) * 4.4) calc(var(--frame-u) * .35) calc(var(--frame-u) * .35);
+  border-radius: calc(var(--frame-u) * 1.4);
+  background:
+    radial-gradient(circle, var(--frame-trim) calc(var(--frame-u) * .6), transparent calc(var(--frame-u) * .6 + .5px))
+      calc(var(--frame-u) * 1.4) calc(var(--frame-u) * 1.2) / calc(var(--frame-u) * 2) calc(var(--frame-u) * 2) no-repeat border-box,
+    radial-gradient(circle, var(--frame-trim) calc(var(--frame-u) * .6), transparent calc(var(--frame-u) * .6 + .5px))
+      calc(var(--frame-u) * 3.5) calc(var(--frame-u) * 1.2) / calc(var(--frame-u) * 2) calc(var(--frame-u) * 2) no-repeat border-box,
+    radial-gradient(circle, var(--frame-trim) calc(var(--frame-u) * .6), transparent calc(var(--frame-u) * .6 + .5px))
+      calc(var(--frame-u) * 5.6) calc(var(--frame-u) * 1.2) / calc(var(--frame-u) * 2) calc(var(--frame-u) * 2) no-repeat border-box,
+    linear-gradient(var(--frame-face), var(--frame-face)) center calc(var(--frame-u) * 1.1) / 46% calc(var(--frame-u) * 2.2) no-repeat border-box,
+    linear-gradient(var(--frame-face), var(--frame-face)) padding-box,
+    linear-gradient(var(--frame-bar), var(--frame-bar)) border-box;
+}
+
+/* Focus on the current step (FORMAT.md 3.3). Earlier steps soften while presenting and in the
+   editor's step preview (data-dim-steps). Print, scroll view and still exports stay sharp. */
+@media screen {
+  html:is([data-mode="present"], [data-mode="edit"][data-dim-steps]:not([data-steps="all"])) .deck [data-s].is-on.is-earlier {
+    opacity: .5;
+    filter: blur(1.5px);
+  }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  html .deck [data-s].is-earlier { filter: none !important; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  :where(html[data-mode="present"] .deck [data-s]) { transition: opacity 250ms ease, filter 250ms ease; }
+}
+
 .deck-view-toggle, .deck-loop-paused {
   position: fixed;
   right: .75rem;
@@ -143,5 +316,73 @@ main.deck {
   .deck-view-toggle:not(:hover, :focus-visible) { opacity: 0; }
 }
 @media print {
-  .deck-view-toggle, .deck-loop-paused { display: none; }
+  .deck-view-toggle, .deck-loop-paused, .deck-map { display: none; }
+}
+
+/* Camera elements: a quiet shape that holds the presenter's live camera while presenting.
+   Edit mode shows a person outline and a label; print and exports show the shape only. */
+.deck [data-camera] {
+  position: relative;
+  overflow: hidden;
+  border-radius: 32px;
+  background-color: rgb(128 140 138 / .22);
+}
+.deck [data-camera][data-camera-shape="circle"] { border-radius: 50%; }
+.deck [data-camera][data-camera-shape="rectangle"] { border-radius: 0; }
+html[data-mode="edit"] .deck [data-camera]:not([data-camera-state]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke='%23697775' stroke-width='2.5'%3E%3Ccircle cx='32' cy='24' r='10'/%3E%3Cpath d='M14 54c2-10 9-16 18-16s16 6 18 16'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center 40%;
+  background-size: 38% auto;
+}
+html[data-mode="edit"] .deck [data-camera]:not([data-camera-state])::after {
+  content: "Camera";
+  position: absolute;
+  inset: auto 0 9% 0;
+  text-align: center;
+  font: 500 24px/1.2 system-ui, sans-serif;
+  color: #56625f;
+}
+.deck [data-camera] > video[data-camera-feed] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+.deck [data-camera][data-camera-mirror="off"] > video[data-camera-feed] { transform: none; }
+/* The camera opens one slide ahead. Flying, neighbours are in view (in flight and on the map), so only
+   the slide the view rests on shows the live picture; the others keep their still shape. */
+html[data-plane] .deck > .slide:not([data-active]) [data-camera] > video[data-camera-feed] { visibility: hidden; }
+@media print {
+  .deck [data-camera] > video[data-camera-feed] { display: none; }
+}
+
+/* Ink drawn while presenting sits over the deck, outside every slide. */
+.deck-ink {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2147483000;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+html:not([data-mode="present"]) .deck-ink { display: none; }
+/* On the map a click picks a slide, so the pen cursor waits until the map closes. */
+html[data-mode="present"][data-ink-drawing]:not([data-overview]) { touch-action: none; }
+html[data-mode="present"][data-ink-drawing]:not([data-overview]), html[data-mode="present"][data-ink-drawing]:not([data-overview]) * {
+  cursor: crosshair !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Strokes may cross a web page on the slide, so it stops taking the pointer while drawing. */
+html[data-mode="present"][data-ink-drawing] main.deck iframe { pointer-events: none; }
+@media print {
+  .deck-ink { display: none; }
 }

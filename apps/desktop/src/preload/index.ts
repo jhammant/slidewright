@@ -78,6 +78,7 @@ const api: DesktopAPI = {
   newDeck: () => invoke('newDeck'),
   sample: () => invoke('sample'),
   runtimeSteps: (...args) => invoke('runtimeSteps', ...args),
+  setTravel: (...args) => invoke('setTravel', ...args),
   applyDeckStyles: (...args) => invoke('applyDeckStyles', ...args),
   applySlideSource: (...args) => invoke('applySlideSource', ...args),
   geometry: (...args) => invoke('geometry', ...args),
@@ -90,6 +91,7 @@ const api: DesktopAPI = {
   apply: (op, label) => invoke('apply', op, label),
   editRoute: (...args) => invoke('editRoute', ...args),
   rename: title => invoke('rename', title),
+  setDeckFocus: (...args) => invoke('setDeckFocus', ...args),
   undo: () => invoke('undo'),
   redo: () => invoke('redo'),
   insert: (template, at) => invoke('insert', template, at),
@@ -138,7 +140,7 @@ if (process.isMainFrame) {
       connect: () => ipcRenderer.invoke('sw:connectPresenter'),
       command: command => ipcRenderer.invoke('sw:presenterCommand', command),
       on(name, fn) {
-        if (!['deck', 'thumbs', 'state', 'accent', 'openLink', 'link', 'blockState'].includes(name)) throw new Error('Unknown presenter event')
+        if (!['deck', 'thumbs', 'state', 'accent', 'openLink', 'link', 'blockState', 'ink', 'inkMode'].includes(name)) throw new Error('Unknown presenter event')
         const channel = 'sw:presenter:' + name
         const listener = (_event: Electron.IpcRendererEvent, data: PresenterEvents[typeof name]) => fn(data)
         ipcRenderer.on(channel, listener)

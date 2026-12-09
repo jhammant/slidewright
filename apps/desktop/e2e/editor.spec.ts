@@ -105,7 +105,7 @@ test('copy selected slides into another deck without changing the original', asy
   await app.evaluate(({ dialog }, folder) => {
     Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths: [folder] }) })
   }, target)
-  const frame = page.locator('iframe')
+  const frame = page.locator('iframe[title="Slide preview"]')
   const originalURL = await frame.getAttribute('src')
   await app.evaluate(({ Menu, BrowserWindow }) => {
     const open = Menu.getApplicationMenu()!.getMenuItemById('open-deck')!
@@ -113,7 +113,7 @@ test('copy selected slides into another deck without changing the original', asy
   })
   const second = await documentPage(app, target)
   await expect(frame).toHaveAttribute('src', originalURL!)
-  await expect(second.locator('iframe')).not.toHaveAttribute('src', originalURL!)
+  await expect(second.locator('iframe[title="Slide preview"]')).not.toHaveAttribute('src', originalURL!)
   await second.locator('[data-slide-id="welcome"]').click()
   await second.keyboard.press(mod + '+v')
 

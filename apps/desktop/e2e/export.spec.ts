@@ -23,7 +23,7 @@ async function finish(sheet: Locator) {
   await expect(sheet.getByRole('button', { name: 'Reveal in Finder' })).toBeVisible({ timeout: 30000 })
 }
 
-test('exports the sample as nine design-sized PDF pages and expands builds, notes and ranges', async ({ editor }) => {
+test('exports the sample as ten design-sized PDF pages and expands builds, notes and ranges', async ({ editor }) => {
   const path = join(editor.dir, '..', 'handout.pdf')
   await editor.page.getByRole('button', { name: 'Export', exact: true }).click()
   const sheet = await destination(editor, path)
@@ -31,14 +31,14 @@ test('exports the sample as nine design-sized PDF pages and expands builds, note
   await finish(sheet)
   const pdf = (await readFile(path)).toString('latin1')
   expect(pdf.startsWith('%PDF-')).toBe(true)
-  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(9)
+  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(10)
   expect(pdf).toMatch(/\/MediaBox\s*\[\s*0\s+0\s+1440(?:\.0+)?\s+810(?:\.0+)?\s*\]/)
 
   await sheet.getByLabel('Include hidden slides').check()
   await sheet.getByLabel('One page per step', { exact: false }).check()
   await sheet.getByLabel('Add a notes page', { exact: false }).check()
-  // Ten slides, three additional builds and ten notes pages. Include the last page.
-  await sheet.getByLabel('Page range', { exact: true }).fill('11-15,23')
+  // Eleven slides, six additional builds and eleven notes pages. Include the last page.
+  await sheet.getByLabel('Page range', { exact: true }).fill('11-15,28')
   await finish(sheet)
   expect((await readFile(path, 'latin1')).match(/\/Type\s*\/Page\b/g)).toHaveLength(6)
 })
@@ -61,7 +61,7 @@ test('exports from the File menu and presents the single HTML file at file://', 
       })`)
     } finally { player.destroy() }
   }, path)
-  expect(result).toEqual({ protocol: 'file:', count: 9, mode: 'present', notes: 0, images: true })
+  expect(result).toEqual({ protocol: 'file:', count: 10, mode: 'present', notes: 0, images: true })
   await sheet.getByRole('button', { name: 'Close' }).click()
   await editor.page.getByRole('button', { name: 'Export', exact: true }).click()
   await expect(editor.page.getByRole('dialog', { name: 'Export deck' }).getByLabel('Format', { exact: true })).toHaveValue('html')
@@ -77,9 +77,10 @@ test('exports each visible slide as a two-times design-size PNG', async ({ edito
 
   await finish(sheet)
   const names = (await readdir(path)).sort()
-  expect(names).toHaveLength(9)
+  expect(names).toHaveLength(10)
   expect(names[0]).toBe('01-welcome.png')
-  expect(names[8]).toBe('09-field-note.png')
+  expect(names[8]).toBe('09-tide-table.png')
+  expect(names[9]).toBe('10-field-note.png')
   for (const name of names) {
     const image = await readFile(join(path, name))
     expect(image.subarray(1, 4).toString()).toBe('PNG')

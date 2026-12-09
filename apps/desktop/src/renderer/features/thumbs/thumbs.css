@@ -1,0 +1,4 @@
+.live-thumb { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; opacity: 0; transition: opacity 150ms ease-out; }
+.live-thumb.ready { opacity: 1; }
+.live-step { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  color: #fff; background: #000b; pointer-events: none; }

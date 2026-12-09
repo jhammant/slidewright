@@ -67,9 +67,20 @@ describe('manifest', () => {
     [JSON.stringify({ ...manifest, theme: '../escape' }), 'invalid-theme'],
     [JSON.stringify({ ...manifest, vars: { n: 3 } }), 'invalid-vars'],
     [JSON.stringify({ ...manifest, lang: false }), 'invalid-lang'],
+    [JSON.stringify({ ...manifest, travel: 'zoom' }), 'invalid-travel'],
   ])('rejects %s and reports %s', (text, code) => {
     expect(() => parseManifest(text!)).toThrow(/deck\.json/)
     expect(lintManifest(text!)).toContainEqual(expect.objectContaining({ code, file: 'deck.json', line: 1, severity: 'error' }))
+  })
+  it('accepts both ways of moving between slides and drops the field to go back to cutting', () => {
+    const compact = '{"format":"slidewright/1","title":"Walk"}'
+
+    const fly = updateManifest(compact, { travel: 'fly' })
+    const cut = updateManifest(fly, { travel: undefined })
+
+    expect(parseManifest(fly).travel).toBe('fly')
+    expect(lintManifest(JSON.stringify({ ...manifest, travel: 'cut' }))).toEqual([])
+    expect(cut).toBe(compact)
   })
   it('points to the failing field and reports multiple independent problems', () => {
     const issues = lintManifest('{\n  "format": "new",\n  "title": false\n}')
@@ -416,6 +427,17 @@ describe('interactive blocks and web embeds', () => {
     expect(codes(open)).toEqual(['embed-sandbox'])
   })
 
+  it('accepts the camera shapes and mirror switch, and warns about unknown values', () => {
+    const slide = (attrs: string) => '<section class="slide" data-id="host"><div data-camera' + attrs + '></div></section>'
+
+    const good = ['', ' data-camera-shape="circle"', ' data-camera-shape="rounded"', ' data-camera-shape="rectangle"', ' data-camera-mirror="off"']
+      .flatMap(attrs => lintSlides(slide(attrs)))
+    const odd = lintSlides(slide(' data-camera-shape="hexagon" data-camera-mirror="sideways"'))
+
+    expect(good).toEqual([])
+    expect(odd.map(issue => [issue.code, issue.severity])).toEqual([['bad-camera-shape', 'warning'], ['bad-camera-mirror', 'warning']])
+  })
+
   it('links block styles after deck.css and block scripts between the runtime and deck.js', async () => {
     const files = blockDeck({ 'deck.css': '', 'deck.js': '', 'blocks/cost-slider.js': 'deck.block("cost-slider", () => {})', 'blocks/cost-slider.css': '.a{}' })
 
@@ -457,5 +479,50 @@ describe('interactive blocks and web embeds', () => {
 
     expect(renamed).toBe(html.replaceAll('cost-slider', 'cost-slider-2'))
     expect(renameBlocks(html, new Map())).toBe(html)
+  })
+})
+
+describe('lens layers, device frames and step focus', () => {
+  const issues = (html: string) => lintSlides('<section class="slide" data-id="tide">' + html + '</section>')
+    .map(({ code, severity }) => code + ':' + severity)
+
+  it('accepts a lens over a keyed element, frames, tilts and focus values', () => {
+    // Arrange
+    const html = '<img data-k="map" src="https://example.com/m.png" alt=""><div data-lens data-lens-over="map" data-lens-size="300" ' +
+      'data-lens-shape="square"><p>Tides</p></div><img data-frame="phone" style="--tilt-x: -12deg; --tilt-y: 4.5deg" src="https://example.com/a.png" alt="">'
+
+    // Act
+    const found = issues(html)
+
+    // Assert
+    expect(found).toEqual([])
+  })
+
+  it('warns about a second or nested lens layer, a missing target and unknown options', () => {
+    // Arrange
+    const html = '<div data-lens data-lens-over="nowhere" data-lens-size="0" data-lens-shape="star"><p data-k="inside">x</p></div>' +
+      '<div data-lens data-lens-over="own"><p data-k="own">y</p></div><div><div data-lens></div></div>'
+
+    // Act
+    const found = issues(html)
+
+    // Assert
+    expect(found).toEqual(['bad-lens-size:warning', 'bad-lens-shape:warning', 'multiple-lens-layers:warning', 'nested-lens:warning',
+      'lens-target-missing:warning', 'lens-target-missing:warning'])
+  })
+
+  it('warns about unknown frames, tilts beyond 30 degrees and unknown focus values', () => {
+    // Arrange
+    const slide = '<section class="slide" data-id="demo" data-focus="all"><div data-frame="tablet" style="--tilt-x: 45deg; --tilt-y: 3"></div></section>'
+
+    // Act
+    const found = lintSlides(slide).map(issue => issue.code)
+    const manifest = lintManifest(JSON.stringify({ format: 'slidewright/1', title: 'T', focus: 'all' })).map(issue => issue.code)
+    const accepted = parseManifest(JSON.stringify({ format: 'slidewright/1', title: 'T', focus: 'step' })).focus
+
+    // Assert
+    expect(found).toEqual(['bad-focus', 'bad-frame', 'bad-tilt', 'bad-tilt'])
+    expect(manifest).toEqual(['invalid-focus'])
+    expect(accepted).toBe('step')
   })
 })

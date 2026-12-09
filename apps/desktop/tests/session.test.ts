@@ -45,6 +45,26 @@ describe('DeckSession with a real deck folder', () => {
     expect(await disk()).toBe(changed)
   })
 
+  it('turns deck-wide step focus on and off in deck.json as undoable edits', async () => {
+    // Arrange
+    const expected = manifest.trimEnd().replace(/\n}$/, ',\n  "focus": "step"\n}') + manifest.slice(manifest.trimEnd().length)
+
+    // Act
+    await session.setDeckFocus(true)
+    await session.setDeckFocus(true)
+    await session.flush()
+    const on = await disk('deck.json')
+    const label = session.state.undo
+    await session.setDeckFocus(false)
+    await session.flush()
+
+    // Assert
+    expect(on).toBe(expected)
+    expect(label).toBe('Soften earlier steps')
+    expect(session.state.manifest.focus).toBeUndefined()
+    expect(await disk('deck.json')).toBe(manifest)
+  })
+
   it('undoes the key and CSS from a gesture together and keeps later edits on the same key', async () => {
     const ref = { slide: 'folder', path: [2] }
 

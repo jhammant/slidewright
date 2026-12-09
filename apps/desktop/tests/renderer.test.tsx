@@ -38,7 +38,7 @@ it('drives a real file session through the renderer toolbar, inspector and notes
   try {
     render(<App />)
     const tiles = await screen.findAllByRole('button', { name: /^Slide \d+,/ })
-    expect(tiles).toHaveLength(10)
+    expect(tiles).toHaveLength(11)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Slide' }))
     await waitFor(() => expect(useEditor.getState().active).toBe('comparison-slide'))

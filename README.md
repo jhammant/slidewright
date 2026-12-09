@@ -13,7 +13,8 @@ plain files that you, a text editor, git and Claude can all read and change.
 
 - **Edit on the slide.** Click to select, double-click to change text, drag to move, pull a handle
   to resize. Every change is a small edit to the deck's HTML, and every change can be undone.
-- **Sort slides.** Reorder, duplicate, hide and delete slides in the navigator.
+- **Sort slides.** Reorder, duplicate, hide and delete slides in the navigator. Rest the pointer on a
+  thumbnail and it plays; move across it to step through its clicks.
 - **Builds.** Put elements on clicks and step through them in the editor.
 - **Present.** A Slides window to share in Teams, Meet or Zoom, and a Presenter window with your
   notes, the next click and a timer. Duplicate a slide and enable Morph to move matching
@@ -22,6 +23,17 @@ plain files that you, a text editor, git and Claude can all read and change.
   The Presenter is hidden from screen sharing by default.
 - **Routes.** Keep a demo cut, a shorter talk and optional asides in one deck. Choose a named route for
   playback or export, switch it mid-talk, and follow a slide link to an appendix and back.
+- **The talk as a map.** Set a deck to fly and the camera travels from slide to slide across one big
+  map. Press **M** for the whole talk, then fly to any slide.
+- **Lens, frames and focus.** Put a second layer under a diagram and a lens that follows the pointer
+  shows it. Put a block, picture or video in a laptop, phone or browser frame and tilt it. Soften
+  earlier steps so the room stays on the one you are describing.
+- **Draw while you present.** Press **D** and draw on the slide, from the Slides window or the
+  Presenter. A stroke belongs to what it was drawn on, so it follows that element through a later
+  step, a Morph or a flight across the map. Ink is never written into the deck.
+- **You in the slide, and recorded talks.** Insert a camera element and your live camera shows in it while
+  you present. Present → Record Talk… plays the talk as usual and saves the slides, your camera and your
+  voice as an MP4 video, with no screen-recording permission.
 - **Phone remote.** Turn it on for a talk and your phone becomes the clicker, with your notes and
   the timer; a second code lets the room follow the slides on their own devices. Local network
   only, and off until you switch it on.
@@ -29,7 +41,8 @@ plain files that you, a text editor, git and Claude can all read and change.
 - **Import and export.** Import Markdown or PowerPoint as editable HTML. Import PDF pages as searchable slides and ask Claude to rebuild them as editable HTML. Export PowerPoint pictures with notes, PDF, PNG images, or one self-contained HTML file (Package in the toolbar).
 - **Saving.** Every change is written to the deck's files as you make it; the status bar says Saved. Save (⌘S) keeps a named version you can go back to.
 - **Ask Claude.** Select a slide or an element and say what you want. Claude works on a copy,
-  looks at a render of its own result, and shows you a before and after. Nothing changes until you
+  looks at a render of its own result, and shows you a before and after: drag the divider across one
+  picture, or set the two side by side. Nothing changes until you
   accept, and accepting is one undo. It can also draft a first version from your description, offer three
   versions of a slide, review a deck, write speaker notes, draw a diagram and translate a deck.
   Add in the toolbar asks Claude to put something new on the current slide: a chart, a quote, a picture.

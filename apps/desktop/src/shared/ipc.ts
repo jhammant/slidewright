@@ -71,6 +71,8 @@ export interface Requests extends ClaudeRequests, HistoryRequests, BlockRequests
   newDeck(): Promise<void>
   sample(): Promise<void>
   runtimeSteps(session: string, reload: number, slide: string, count: number): Promise<void>
+  /** Set deck.json "travel": how present mode moves between slides. */
+  setTravel(session: string, travel: 'cut' | 'fly'): Promise<void>
   applyDeckStyles(session: string, path: string, original: string | null, css: string): Promise<void>
   applySlideSource(session: string, slide: string, original: string, html: string): Promise<void>
   geometry(session: string, commit: GeometryCommit | GeometryCommit[], label?: string): Promise<ElementRef>
@@ -83,6 +85,7 @@ export interface Requests extends ClaudeRequests, HistoryRequests, BlockRequests
   apply(op: Op | Op[], label: string): Promise<string[]>
   editRoute(session: string, edit: RouteEdit): Promise<string>
   rename(title: string): Promise<void>
+  setDeckFocus(session: string, on: boolean): Promise<void>
   undo(): Promise<void>
   redo(): Promise<void>
   insert(template: string, at: number): Promise<string[]>

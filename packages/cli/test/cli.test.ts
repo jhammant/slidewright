@@ -43,7 +43,7 @@ it('lints a sample copy as text and JSON, with a failing exit status on errors',
 it('reports slide totals, steps and hidden slide IDs', () => {
   const result = cli('info', deck)
   expect(result.status).toBe(0)
-  expect(result.stdout.trim().split('\n')).toEqual(['A field guide to Slidewright', 'Slides: 10', 'Steps: 3', 'Hidden slides: 1 (high-water)'])
+  expect(result.stdout.trim().split('\n')).toEqual(['A field guide to Slidewright', 'Slides: 11', 'Steps: 6', 'Hidden slides: 1 (high-water)'])
 })
 
 it('builds one portable file with inline scripts, styles and images, and optionally keeps notes', async () => {
@@ -238,5 +238,5 @@ it('reports the same hidden slides across cuts and counts visible route exclusio
 
   expect(full.stdout).toContain('Hidden slides: 1 (high-water)')
   expect(cut.stdout).toContain('Hidden slides: 1 (high-water)')
-  expect(cut.stdout).toContain('Left out of this route: 3')
+  expect(cut.stdout).toContain('Left out of this route: 4')
 })

@@ -35,7 +35,7 @@ test('edits, presents and exports one cut, including appendix returns and phone 
   const stage = await windowNamed(app, 'A field guide to Slidewright - Slides')
   const presenter = await windowNamed(app, 'A field guide to Slidewright - Presenter')
   const active = stage.locator('section[data-active]')
-  await expect(presenter.getByText('1 of 7', { exact: true })).toBeVisible()
+  await expect(presenter.getByText('1 of 8', { exact: true })).toBeVisible()
   await active.getByRole('link', { name: 'A field guide to Slidewright' }).click()
   await expect(active).toHaveAttribute('data-id', 'high-water')
   await presenter.getByRole('button', { name: 'Back to A field guide to Slidewright' }).click()
@@ -49,7 +49,7 @@ test('edits, presents and exports one cut, including appendix returns and phone 
     body: JSON.stringify({ type: 'next' }) })).status).toBe(204)
   await expect(active).toHaveAttribute('data-id', 'readers')
   await phone.getByRole('button', { name: 'Close' }).click()
-  await expect(presenter.getByText('2 of 7', { exact: true })).toBeVisible()
+  await expect(presenter.getByText('2 of 8', { exact: true })).toBeVisible()
   await presenter.getByLabel('Presentation route').selectOption('short-walk')
   await expect(active).toHaveAttribute('data-id', 'readers')
   await expect(presenter.getByText('Off route · 6 slides', { exact: true })).toBeVisible()
@@ -69,7 +69,7 @@ test('edits, presents and exports one cut, including appendix returns and phone 
   await expect(next).toBeVisible({ timeout: 30000 })
   if (await next.textContent() === 'Continue export') await next.click()
   await expect(sheet.getByRole('button', { name: 'Reveal in Finder' })).toBeVisible({ timeout: 30000 })
-  expect((await readFile(path, 'latin1')).match(/\/Type\s*\/Page\b/g)).toHaveLength(7)
+  expect((await readFile(path, 'latin1')).match(/\/Type\s*\/Page\b/g)).toHaveLength(8)
 })
 
 test('keeps on-route strip and number moves ordinary and restores the original build after an appendix reload', async ({ editor }) => {

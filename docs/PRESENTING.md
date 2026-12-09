@@ -34,6 +34,52 @@ the opening two slides of `examples/hello-deck` shows the effect. Play forward o
 to see it. Press a key during the move to finish it immediately. Presenter previews show
 the destination immediately.
 
+## Fly across the map
+
+Choose **Move between slides → Fly across the map** at the bottom of the Slide inspector. It is a
+deck-wide setting, saved as `"travel": "fly"` in deck.json ([FORMAT.md](FORMAT.md), section 5).
+While presenting, the slides of the route sit on one large map and the view travels over it:
+Next and Previous glide to the neighbouring slide, and a slide link, **Back** or a jump of more
+than two slides pulls back a little before coming in. Click steps work as usual. Slides set to
+**Morph from previous slide** sit on top of each other, so the Morph plays in place. With reduced
+motion turned on in the system settings, slides cross-fade instead.
+
+To see the whole talk, press **M** on the Stage or in the Presenter, choose **Map** in the
+Presenter or **View → Map**, or pinch out on a trackpad. A thin line joins the slides in order,
+the current slide is outlined and the slides you have already shown are dimmer. Use the arrow
+keys to move the outline and Enter (or a click) to fly to that slide, or press **M** or Escape to
+fly back to where you were. The map works in every deck, including ones that cut between slides.
+The label at the top names the route; switching route in the Presenter re-lays the map.
+
+The Presenter's **Fly across the map** switch turns flying off (or on) for this talk only, and
+leaves deck.json alone. Previews in the Presenter, loop playback and Scroll View always cut. A
+single-file HTML export carries the same map; open it and press **M**.
+
+In the editor, **View → Map** shows the map of the selected route in place of the slide. Click a
+slide, or choose one with the arrow keys and press Enter, to edit it; Escape or **Back to
+editing** returns to the slide you were on. The map is read-only in this version: to reorder
+slides, use the sorter.
+
+## Show what is underneath, frame a demo, keep the eye on one point
+
+- **Lens layer.** Choose **Insert → Lens Layer** to add a second picture to the current slide,
+  such as the table under a map. The editor shows it whole, over a dimmed slide, while it or
+  anything inside it is selected; otherwise a **Has a lens layer** chip on the slide selects it,
+  and **Done** puts it away. In the Format tab choose its **Size**, **Shape** and what it is
+  **Over** (the whole slide or one element). While presenting, the lens follows the pointer over
+  the slide; on the Presenter, hover over the current-slide preview to move it on the Slides
+  window. Press `L` on the Slides window to switch it off and on. Prints and exports leave the
+  lens layer out. The sample's **Read the tide under the map** slide shows one.
+- **Device frames.** Select an image, video, interactive block or web page. In the Format tab
+  choose a **Frame** (Laptop, Phone or Browser window) and tilt it with **Tilt left-right** and
+  **Tilt up-down**; **Reset tilt** straightens it. The element still takes clicks and typing.
+  The selection outline and handles follow the element's untilted box. Exports draw the frame
+  and tilt as a still.
+- **Focus on the current step.** In the Steps tab, check **Soften earlier steps** for the slide,
+  or **Soften earlier steps on every slide** for the deck. Earlier steps fade and blur a little
+  when a later one appears; the editor's step preview shows the effect. Prints and exports
+  show every step sharp.
+
 ## Read or loop a deck
 
 - Choose **Present → Scroll View** or use the arrow beside **Play**. The Stage opens at
@@ -68,13 +114,70 @@ In **Settings → Presenting**, **Hidden from screen sharing** is enabled by def
 
 - The large preview shows the current slide. **Next** shows the next build, then the first build of the next visible slide. Click in the Stage or navigate from the Presenter. Both follow the same position.
 - Right, Down, Space, Page Down or Enter advances. Left, Up, Page Up or Backspace goes back. Home and End jump to the beginning and end. Click a thumbnail, or type a visible slide number and press Enter.
-- **B** or **.** blanks and unblanks the Stage. Hold the mouse on the current preview to point. Enable **Pen** and drag to draw. **Clear** removes ink, as does changing slides.
+- **M** shows the map of the talk on the Stage (see [Fly across the map](#fly-across-the-map)).
+- **B** or **.** blanks and unblanks the Stage. Hold the mouse on the current preview to point.
+- **D** turns drawing on and off, **X** switches the ink colour, **Z** removes the last stroke on the slide and **Shift+Z** clears the slide's ink. These keys work in the Slides window and the Presenter. See [Ink](#ink).
 - Use the minus and plus buttons beside **Speaker notes**, or set the size in **Settings → Presenting**. Scroll within the notes while staying on the slide.
 - Elapsed time starts on the first advance. **Pause** freezes it and **Resume** continues. **Reset** returns to zero until the next advance. Set **Target** in minutes at any time. The elapsed time turns amber at 80% of the target and red after the target.
 - Interactive blocks run on the Stage and in the Presenter’s current preview. Click, type and focus inside a block operate it without advancing; Escape returns focus to the deck. A clicker’s Page Down and Page Up still move the deck, except in a text field. Operating a block in the Presenter’s preview shows the same result on the Stage (and the other way round); the last change wins. Ink and pointing work everywhere else on the preview, and **Pen** covers blocks too.
 - Web pages play when their slide is next or current, if you allowed their site. The first time a deck shows a site, Slidewright asks before the presentation starts. A page that is offline or not allowed shows a placeholder with its address. Page Down and Page Up still move the deck while a web page has focus.
 - Links on the current slide (to other slides, back, or to a route) appear as buttons under the notes.
 - **End** or closing either window ends the presentation. After more than a minute of elapsed time, Slidewright asks for confirmation. Escape in the Presenter always asks.
+
+## Show yourself in the slide
+
+Choose **Insert → Camera** to add a camera element to the current slide: a rounded shape in the
+lower-right corner. Move and resize it like any element. In the **Format** tab choose its **Shape**
+(Circle, Rounded or Rectangle) and whether to **Mirror** the picture (on by default). The editor shows a
+quiet person outline; check **Show camera** to preview the live picture there.
+
+While you present, the Slides window shows your camera inside the shape, cropped to fill it. The camera
+turns on one slide before a camera slide and off again once none is near. Choose which camera in
+**Settings → General → Camera**; the system default is used otherwise. Slidewright uses the camera
+only for decks that contain a camera element, and macOS asks once for permission. PDF, PNG and
+PowerPoint exports show the empty shape. A single-file HTML export shows the camera of whoever opens
+it, after their browser asks; audience phones never use theirs.
+
+## Record a talk
+
+Choose **Present → Record Talk…**, also in the menu beside **Play**. Pick the **Microphone** (the same
+list and choice as voice review) and the **Size**, 1080p or 720p, then **Start Recording**. The talk
+starts from the first slide and plays as usual in the Slides and Presenter windows.
+
+- The recording is exactly the slide area of the Slides window, 30 frames a second, with animations,
+  builds, Morph, videos and the camera element, plus your microphone. A deck that flies across the map
+  is recorded flying, and a lens over the slide shows in the video where the pointer holds it. It needs
+  no screen-recording permission and records nothing else on your screen.
+- The Presenter shows a red **Recording 0:42** with **Pause** and **Stop**. Nothing of it appears in
+  the Slides window or the video. Blanking the Slides window records black.
+- **Stop** asks where to save the MP4 video (H.264 with AAC sound), suggesting
+  `<deck title> - talk.mp4` in your Movies folder, then offers **Reveal in Finder**. The talk carries
+  on, unrecorded, until you end it. **End**, or closing a presentation window, while recording
+  finishes the recording first and then asks where to save it.
+- Cancel the save to keep the recording for later or discard it.
+- If Slidewright quits or the Slides window stops unexpectedly, everything up to the last second is
+  kept in the deck's `.slidewright/recordings` folder. The next time you open the deck, Slidewright
+  offers to save it.
+- Not recorded: web pages embedded from other sites (they show as an empty area), sound played by the
+  deck, the pointer, and ink, whether drawn in the Slides window or from the Presenter. Ink stays on
+  screen in the Slides window.
+- While recording, a click on the Slides window advances the talk, but links and interactive blocks
+  in the slide cannot be clicked there. Use the Presenter, or its current preview for blocks.
+- Recording is for Slidewright decks; decks in other formats can be presented but not recorded.
+
+## Ink
+
+Press **D** in the Slides window or the Presenter, click **Draw** in the Presenter, or choose **Present → Draw on Slides**. The pointer becomes a pen: drag on the Slides window, or on the Presenter's current slide, to draw. The Presenter shows **Drawing** with the keys while the pen is on. Clicks draw instead of advancing; the arrow keys and a clicker still move the talk. Press **D** again to put the pen down.
+
+- Ink starts in the slide's accent colour. **X** switches to a second colour chosen for contrast with the slide's background (white on a dark slide, near-black on a light one), and back.
+- **Z** removes the last stroke on the slide, and **Shift+Z** or **Clear ink** in the Presenter clears the slide. **Present → Clear All Ink** clears every slide.
+- A stroke belongs to what it was drawn on: the element under the start of the stroke (the nearest element with a `data-k`), or the slide when there is none. When a later step, a window resize or a Morph moves or resizes that element, the ink moves and scales with it. Ink on an element that is not shown yet (a step not reached) is hidden until it appears. A Morph carries ink to the next slide when the same `data-k` is there; other slides that reuse the key do not show it.
+- Ink lasts for the talk: leave a slide and come back and it is still there. It is never written into the deck, and ending the presentation discards it. Exports (PDF, PNG, PowerPoint, single-file HTML) never contain ink.
+- With the pen on, the pointer only draws: a lens layer on the slide waits until you press **D** again. Flying
+  across the map, ink travels with its slide; on the **M** map it stays on the current slide, and a click there
+  picks a slide instead of drawing.
+- The phone remote, the audience copy and Scroll View do not draw.
+- A single-file HTML export opened in a browser has the same keys: **D**, **X**, **Z** and **Shift+Z** while presenting. Its ink stays in that browser tab.
 
 ## Use a phone as the clicker
 

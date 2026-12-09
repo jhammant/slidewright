@@ -347,13 +347,13 @@ it('loads the shipped sample in assembly order and plays its route animation for
   const printCues = slide('landmarks').querySelectorAll('.route .is-on').length
   deck.setMode('present')
 
-  expect(printed).toHaveLength(9)
+  expect(printed).toHaveLength(10)
   expect(printed).not.toContain(slide('high-water'))
   expect(printCues).toBe(3)
   expect(deck.current).toMatchObject({ id: 'landmarks', step: 2 })
   expect(after).toHaveLength(before.length)
   expect(after.every((node, i) => node === before[i] && node.parentNode === parents[i])).toBe(true)
-  expect(deck.count).toBe(9)
+  expect(deck.count).toBe(10)
   expect(doc.querySelector('[data-var]')!.textContent).toBe('Salt Reed Inlet')
   expect(traced).toBe(true)
   expect(slide('landmarks').classList.contains('crossing-traced')).toBe(false)
@@ -566,7 +566,7 @@ it('loops through cues, skips hidden slides, honours slide seconds, pauses and r
   } finally { vi.useRealTimers() }
 })
 
-it.each(['edit', 'print', 'scroll', 'present', 'preview', 'capture', 'reduced'])('gates a URL-started loop in %s', mode => {
+it.each(['edit', 'print', 'scroll', 'present', 'preview', 'capture', 'glance', 'reduced'])('gates a URL-started loop in %s', mode => {
   vi.useFakeTimers()
   try {
     const { win, boot } = page({ suffix: '?loop=.1&mode=' + mode + '&control=' + mode })

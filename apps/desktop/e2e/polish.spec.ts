@@ -45,7 +45,9 @@ for (const [width, height] of [[1100, 700], [1320, 830]] as const) {
     for (const label of labels) {
       const button = dialog.getByRole('button', { name: 'Pick ' + label })
       await expect(button).toBeEnabled({ timeout: 60_000 })
-      for (const part of [button, dialog.getByRole('heading', { name: label }), dialog.locator('iframe[title="' + label + '"]')]) {
+      // The option's picture is a before and after comparison over its live page.
+      const comparison = dialog.getByRole('article').filter({ has: page.getByRole('heading', { name: label }) }).locator('.compare')
+      for (const part of [button, dialog.getByRole('heading', { name: label }), comparison]) {
         await expect(part).toBeInViewport({ ratio: 1 })
         expect(await part.evaluate(el => {
           const box = el.getBoundingClientRect()

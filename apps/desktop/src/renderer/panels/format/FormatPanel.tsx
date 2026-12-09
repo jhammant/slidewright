@@ -14,6 +14,9 @@ import { labels } from '../../features/arrange/contributions'
 import { keyed } from '../../../shared/element-ops'
 import { Colour, Field, NumberInput, Opacity } from './Controls'
 import { BlockPanel } from '../../features/blocks/BlockPanel'
+import { LensPanel } from '../../features/lens/LensPanel'
+import { FramePanel } from '../../features/frames/FramePanel'
+import { CameraPanel } from '../../features/camera/CameraPanel'
 
 export function FormatPanel() {
   const element = useEditor(s => s.element)
@@ -100,6 +103,9 @@ export function FormatPanel() {
       {items.length > 1 ? <span>{title}</span> : crumbs.map(item => <button key={item.ref.path!.length}
       onClick={() => selectRef(item.ref)}>{item.k ?? item.tag}</button>)}</nav>
     {items.length === 1 && <BlockPanel el={el} />}
+    {items.length === 1 && <LensPanel el={el} />}
+    {items.length === 1 && <FramePanel el={el} />}
+    {items.length === 1 && <CameraPanel el={el} />}
     {routesAvailable(deck) && items.length === 1 && <section><label>Link to slide…
       <select value={linked?.attrs.href?.slice(1).split('/')[0] ?? ''} onChange={e => perform(changeLink(e.target.value || null))}>
         <option value="">{linked ? 'Remove link' : 'Choose a slide'}</option>

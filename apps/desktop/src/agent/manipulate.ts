@@ -3,7 +3,7 @@ import type { FromAgent } from '../shared/agent-protocol'
 import { bounds, handles, designRect, snapResize, snapMove, type Handle, type Rect, type Point } from './geometry'
 import { needsInlineBox, offsetOf, scaleOf, setOffset } from './inspect'
 import { contentRoot, groupMembers, isLayer, marqueeMembers, onCanvas } from './selection'
-import { capabilities, refFor, trying } from './dom'
+import { capabilities, layoutRect, refFor, trying } from './dom'
 
 type Styled = HTMLElement | SVGElement
 const round = (n: number) => Math.round(n * 100) / 100
@@ -19,7 +19,7 @@ export function manipulate(main: HTMLElement, layer: HTMLElement, box: HTMLEleme
   selected: () => Element[], target: (e: MouseEvent) => Element | null,
   pick: (els: Element[], toggle?: boolean) => void, draw: (els: Element[]) => void, editing: () => boolean,
   post: (message: FromAgent) => void) {
-  const rect = (el: Element) => designRect(el.getBoundingClientRect(), main.getBoundingClientRect(), scaleOf(main))
+  const rect = (el: Element) => designRect(layoutRect(el), main.getBoundingClientRect(), scaleOf(main))
   for (const handle of handles) {
     const dot = document.createElement('span')
     dot.dataset.handle = handle

@@ -84,7 +84,8 @@ test('Play on a Loop remembers its interval, advances builds, wraps, and reports
     document.addEventListener('deck:slide', capture)
     document.addEventListener('deck:step', capture)
   }))
-  expect(frames).toEqual(['landmarks/1', 'landmarks/2', 'landmarks/3', 'three-cues/0', 'field-copy/0', 'field-note/0', 'welcome/0'])
+  expect(frames).toEqual(['landmarks/1', 'landmarks/2', 'landmarks/3', 'three-cues/0', 'field-copy/0',
+    'tide-table/0', 'tide-table/1', 'tide-table/2', 'tide-table/3', 'field-note/0', 'welcome/0'])
   await expect(stage.getByText('Loop paused')).toBeVisible()
   await expect(presenter.frameLocator('[title="Current slide"]').locator('[data-active]')).toHaveAttribute('data-id', 'welcome')
   expect(JSON.parse(await readFile(join(editor.dir, 'deck.json'), 'utf8')).loopSeconds).toBe(.2)
@@ -97,8 +98,8 @@ test('Scroll View opens the Stage at the selected slide with all builds revealed
 
   await expect(stage.locator('html')).toHaveAttribute('data-mode', 'scroll')
   await expect(stage.locator('[data-active]')).toHaveAttribute('data-id', 'landmarks')
-  await expect(stage.locator('.slide:visible')).toHaveCount(9)
-  await expect(stage.locator('[data-s]:visible')).toHaveCount(6)
+  await expect(stage.locator('.slide:visible')).toHaveCount(10)
+  await expect(stage.locator('[data-s]:visible')).toHaveCount(9)
 })
 
 test('single-file export reads offline at phone width and lands on the linked slide', async ({ editor }) => {
@@ -130,6 +131,6 @@ test('single-file export reads offline at phone width and lands on the linked sl
       })()`)
     } finally { win.destroy() }
   }, path)
-  expect(layout).toMatchObject({ protocol: 'file:', hash: '#landmarks', count: 9, stacked: true, mode: 'scroll', cues: 0 })
+  expect(layout).toMatchObject({ protocol: 'file:', hash: '#landmarks', count: 10, stacked: true, mode: 'scroll', cues: 0 })
   expect(Math.abs(layout.top)).toBeLessThan(1)
 })

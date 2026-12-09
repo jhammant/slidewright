@@ -84,3 +84,20 @@ html:is([data-mode="print"], [data-mode="scroll"], [data-mode="edit"][data-steps
 @media screen and (prefers-reduced-motion: no-preference) {
   html[data-mode="present"] .route::after { transition: transform 420ms ease-out; }
 }
+
+/* Read the tide under the map: the tide table is a lens layer over the map. */
+.deck .slide.tide-map { padding-right: calc(44% + var(--gutter)); }
+.deck .tide-map > img {
+  position: absolute;
+  top: var(--top);
+  right: var(--gutter);
+  width: 40%;
+  height: calc(100% - 2 * var(--top));
+  object-fit: cover;
+  border-radius: 12px;
+}
+.deck .tide-steps { display: grid; gap: var(--tight); padding-left: var(--list-indent); }
+.deck .tide-table { display: grid; place-items: center; border-radius: 12px; }
+.deck .tide-table table { border-collapse: collapse; font-size: var(--small-size); font-variant-numeric: tabular-nums; }
+.deck .tide-table caption { margin-bottom: var(--tight); font-weight: 620; color: var(--accent); }
+.deck .tide-table :is(th, td) { padding: .35em .7em; text-align: left; border-bottom: var(--rule) solid var(--muted); }

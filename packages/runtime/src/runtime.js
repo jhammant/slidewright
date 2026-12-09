@@ -5,7 +5,7 @@
   /** @typedef {'present' | 'edit' | 'print' | 'scroll'} Mode */
   /** @typedef {{element: HTMLElement, id: string, cues: HTMLElement[], steps: number, step: number}} Slide */
   /** @typedef {{id: string, title: string, targetMinutes?: number}} Route */
-  /** @typedef {{routes?: Route[], size?: {width?: number, height?: number}, loop?: boolean, loopSeconds?: number, vars?: Record<string, string>, embeds?: string[]}} Manifest */
+  /** @typedef {{routes?: Route[], size?: {width?: number, height?: number}, loop?: boolean, loopSeconds?: number, vars?: Record<string, string>, embeds?: string[], travel?: string, focus?: string}} Manifest */
   /** @typedef {{id: string, name: string, slide: Element | null, stops: (() => void)[], steps: ((step: number) => void)[], states: ((state: unknown) => void)[], restore: () => void}} Block */
 
   const main = document.querySelector('main.deck')
@@ -25,6 +25,8 @@
   const preview = ['preview', 'capture'].includes(query.get('control') ?? '')
   // A host that drives the page (the app's Stage and previews) has its own way to switch views.
   const hosted = query.has('control')
+  // A host's live glance at one slide (the app's thumbnails) runs effects but never plays by itself.
+  const glance = query.get('control') === 'glance'
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const printing = matchMedia('print')
   if (preview) root.setAttribute('data-preview', '')
@@ -52,6 +54,37 @@
   const substitutions = new WeakMap()
   /** @type {string[]} */
   let embedOrigins = []
+  let fitScale = 1
+  // Fly across the map: on the plane, main.deck holds every slide of the route at its spot and the
+  // view is a camera over it. The plane is on with "travel": "fly", and while the map overview is open.
+  /** @typedef {{x: number, y: number}} Spot */
+  /** @typedef {{x: number, y: number, zoom: number}} Camera */
+  /** @type {'cut' | 'fly' | undefined} */
+  let travelChoice = query.get('travel') === 'fly' || query.get('travel') === 'cut' ? /** @type {'cut' | 'fly'} */ (query.get('travel')) : undefined
+  /** @type {'cut' | 'fly'} */
+  let travel = 'cut'
+  let planeOn = false
+  /** @type {Map<Slide, Spot>} */
+  let spots = new Map()
+  let plane = { width: 0, height: 0 }
+  /** @type {Camera} */
+  let camera = { x: 0, y: 0, zoom: 1 }
+  /** @type {{pick: Slide} | undefined} */
+  let overview
+  /** Flying back in from the overview of a deck that otherwise cuts. */
+  let landing = false
+  /** The move comes from a link, Back or a restored position. */
+  let leaping = false
+  /** A refresh re-reads the slides without moving anywhere. */
+  let refreshing = false
+  /** @type {Animation | undefined} */
+  let flight
+  /** @type {Set<string>} */
+  const visited = new Set()
+  /** @type {Set<HTMLElement>} */
+  const madeInert = new Set()
+  // "step" softens earlier click steps on every slide that does not say otherwise (data-focus).
+  let deckFocus = ''
 
   /** @param {unknown} value @param {number} fallback */
   function positive(value, fallback) {
@@ -60,7 +93,14 @@
 
   function fit() {
     const scale = mode === 'scroll' ? (root.clientWidth || innerWidth) / width : Math.min(innerWidth / width, innerHeight / height)
+    fitScale = scale
     stage.style.setProperty('--deck-scale', String(scale))
+    if (overview) {
+      camera = overviewCamera()
+      showCamera()
+      drawMap()
+    }
+    scheduleInk()
   }
 
   /** @param {Record<string, string>} vars */
@@ -101,6 +141,8 @@
     stage.style.setProperty('--deck-height', height + 'px')
     pageStyle.textContent = '@page { size: ' + width + 'px ' + height + 'px; margin: 0; }'
     embedOrigins = Array.isArray(manifest.embeds) ? manifest.embeds : []
+    travel = travelChoice ?? (manifest.travel === 'fly' ? 'fly' : 'cut')
+    deckFocus = manifest.focus === 'step' ? 'step' : ''
     fillVars(manifest.vars ?? {})
     fit()
   }
@@ -112,13 +154,23 @@
   }
 
   /** @param {Slide} slide */
+  function focusing(slide) {
+    return (slide.element.getAttribute('data-focus') ?? deckFocus) === 'step'
+  }
+
+  /** @param {Slide} slide */
   function renderSteps(slide) {
     const showAll = mode === 'scroll' || mode === 'print' || (mode === 'edit' && root.dataset.steps === 'all')
+    // Earlier steps soften so the eye stays on the newest one. A cue that holds the current step stays sharp.
+    const focus = !showAll && slide.step > 0 && focusing(slide)
     slide.element.dataset.step = String(slide.step)
     for (const cue of slide.cues) {
+      const start = stepNumber(cue.dataset.s)
       const end = stepNumber(cue.dataset.sEnd)
-      const inRange = slide.step >= stepNumber(cue.dataset.s) && (!end || slide.step < end)
+      const inRange = slide.step >= start && (!end || slide.step < end)
       cue.classList.toggle('is-on', showAll || inRange)
+      cue.classList.toggle('is-earlier', focus && inRange && start < slide.step &&
+        !slide.cues.some(inner => cue !== inner && cue.contains(inner) && stepNumber(inner.dataset.s) === slide.step))
     }
   }
 
@@ -172,14 +224,421 @@
 
   /** @type {(() => void) | undefined} */
   let finishMorph
-  /** @param {Slide} from @param {Slide} to */
-  function prepareMorph(from, to) {
+
+  /** Morph joins two slides that are adjacent in the order when the later one asks for it. @param {Slide} from @param {Slide} to */
+  function morphLinked(from, to) {
     const order = route ? visible : slides
     const distance = order.indexOf(to) - order.indexOf(from)
     const settings = distance > 0 ? to : from
     const morph = settings.element.hasAttribute('data-morph') || (route && stage.dataset.routeMorph?.split(' ').includes(settings.id))
-    if (mode !== 'present' || preview || reduced.matches || printing.matches || !from.element.animate ||
-        Math.abs(distance) !== 1 || !order.includes(from) || !order.includes(to) || !morph) return
+    return !!morph && Math.abs(distance) === 1 && order.includes(from) && order.includes(to)
+  }
+
+  /**
+   * The map: the route's slides in rows that snake (left to right, then right to left), with even
+   * gaps and about as many rows as columns, so the whole map is shaped like a slide. A slide that
+   * morphs from the previous one sits on top of it. Off-route slides form a group below the path.
+   * @param {boolean[]} stacked For each slide on the route, whether it sits on the previous one.
+   * @param {number} aside How many off-route slides the map shows.
+   * @param {number} w @param {number} h The slide size.
+   */
+  function layOut(stacked, aside, w, h) {
+    const gap = Math.round(Math.min(w, h) / 4)
+    const places = stacked.filter((stack, i) => i === 0 || !stack).length
+    let columns = 1
+    for (let c = 1, best = Infinity; c <= places; c++) {
+      const rows = Math.ceil(places / c)
+      const miss = Math.abs(Math.log((c * (w + gap) - gap) / (rows * (h + gap) - gap) / (w / h)))
+      if (miss < best) { best = miss; columns = c }
+    }
+    const across = w + gap, down = h + gap
+    /** @type {Spot[]} */
+    const path = []
+    let place = -1
+    for (const [i, stack] of stacked.entries()) {
+      if (i === 0 || !stack) place++
+      const row = Math.floor(place / columns), column = place % columns
+      path.push({ x: (row % 2 ? columns - 1 - column : column) * across, y: row * down })
+    }
+    const rows = Math.ceil(places / columns)
+    const top = rows ? rows * down + gap : 0
+    const group = Array.from({ length: aside }, (_, i) => ({ x: (i % columns) * across, y: top + Math.floor(i / columns) * down }))
+    const bottom = aside ? top + Math.ceil(aside / columns) * down : rows * down
+    return { path, aside: group, width: columns * across - gap, height: Math.max(h, bottom - gap) }
+  }
+
+  /** @param {Slide} from @param {Slide} to */
+  function sameSpot(from, to) {
+    const a = spots.get(from), b = spots.get(to)
+    return !!a && !!b && a.x === b.x && a.y === b.y
+  }
+
+  /** Off-route slides that links on the route can reach, any visited ones, and the current slide. */
+  function asideSlides() {
+    /** @type {Set<Slide>} */
+    const found = new Set()
+    const queue = [...visible]
+    for (let i = 0; i < queue.length; i++) {
+      for (const link of /** @type {Slide} */ (queue[i]).element.querySelectorAll('a[href^="#"]')) {
+        const id = /^#([a-z][a-z0-9-]*)(?:\/\d+)?$/.exec(link.getAttribute('href') ?? '')?.[1]
+        const target = slides.find(slide => slide.id === id)
+        if (target && !link.closest('aside.notes') && !visible.includes(target) && !found.has(target)) {
+          found.add(target)
+          queue.push(target)
+        }
+      }
+    }
+    return slides.filter(slide => !visible.includes(slide) && (found.has(slide) || visited.has(slide.id) || slide === active))
+  }
+
+  function placeSlides() {
+    const group = asideSlides()
+    const stacked = visible.map((slide, i) => {
+      const before = visible[i - 1]
+      if (!before || !morphLinked(before, slide)) return false
+      const keys = new Set(Array.from(before.element.querySelectorAll('[data-k]'), el => el.getAttribute('data-k')))
+      return Array.from(slide.element.querySelectorAll('[data-k]')).some(el => keys.has(el.getAttribute('data-k')))
+    })
+    const layout = layOut(stacked, group.length, width, height)
+    spots = new Map()
+    visible.forEach((slide, i) => spots.set(slide, /** @type {Spot} */ (layout.path[i])))
+    group.forEach((slide, i) => spots.set(slide, /** @type {Spot} */ (layout.aside[i])))
+    plane = { width: layout.width, height: layout.height }
+    for (const slide of slides) placeOne(slide, spots.get(slide))
+  }
+
+  /** @param {Slide} slide @param {Spot | undefined} spot */
+  function placeOne(slide, spot) {
+    const el = slide.element
+    el.toggleAttribute('data-on-map', !!spot)
+    if (spot) {
+      el.style.setProperty('--map-x', String(spot.x))
+      el.style.setProperty('--map-y', String(spot.y))
+    } else if (el.style.getPropertyValue('--map-x')) {
+      el.style.removeProperty('--map-x')
+      el.style.removeProperty('--map-y')
+      if (!el.getAttribute('style')) el.removeAttribute('style')
+    }
+  }
+
+  /** Stacked slides show one at a time; slides at rest are still and out of the keyboard's reach. */
+  function markMap() {
+    /** @type {Map<string, Slide>} */
+    const tops = new Map()
+    for (const [slide, spot] of spots) {
+      const key = spot.x + ',' + spot.y
+      if (!tops.has(key) || slide === active) tops.set(key, slide)
+    }
+    // A host may have replaced a slide's element since it was made inert.
+    for (const el of madeInert) if (!el.isConnected) madeInert.delete(el)
+    for (const slide of slides) {
+      const spot = planeOn ? spots.get(slide) : undefined
+      const el = slide.element
+      el.toggleAttribute('data-map-under', !!spot && tops.get(spot.x + ',' + spot.y) !== slide)
+      el.toggleAttribute('data-visited', !!spot && visited.has(slide.id))
+      const still = !!spot && (!!overview || slide !== active)
+      if (still && !el.hasAttribute('inert')) { el.setAttribute('inert', ''); madeInert.add(el) }
+      else if (!still && madeInert.delete(el)) el.removeAttribute('inert')
+    }
+  }
+
+  function updatePlane() {
+    const on = mode === 'present' && !preview && !printing.matches && !looping() && (travel === 'fly' || !!overview || landing)
+    if (on !== planeOn) {
+      planeOn = on
+      root.toggleAttribute('data-plane', on)
+      if (on) {
+        placeSlides()
+        if (active && spots.has(active)) camera = slideCamera(active)
+        showCamera()
+        for (const slide of spots.keys()) if (slide !== active) quiet(slide)
+      } else {
+        const done = flight
+        flight = undefined
+        done?.cancel()
+        spots = new Map()
+        for (const slide of slides) placeOne(slide, undefined)
+        for (const name of ['--camera-x', '--camera-y', '--camera-zoom']) stage.style.removeProperty(name)
+        stage.removeAttribute('data-camera')
+      }
+    }
+    markMap()
+  }
+
+  /** @param {Slide | undefined} slide */
+  function quiet(slide) {
+    for (const media of slide?.element.querySelectorAll('video, audio') ?? []) /** @type {HTMLMediaElement} */ (media).pause?.()
+  }
+
+  /** @param {Slide} slide */
+  function wake(slide) {
+    for (const media of slide.element.querySelectorAll('video[autoplay], audio[autoplay]')) {
+      /** @type {HTMLMediaElement} */ (media).play?.()?.catch(() => {})
+    }
+  }
+
+  /** @param {Slide} slide @returns {Camera} */
+  function slideCamera(slide) {
+    const spot = spots.get(slide) ?? { x: 0, y: 0 }
+    return { x: spot.x + width / 2, y: spot.y + height / 2, zoom: 1 }
+  }
+
+  function overviewCamera() {
+    const zoom = Math.min(1, .86 * Math.min(innerWidth / fitScale / plane.width, innerHeight / fitScale / plane.height))
+    return { x: plane.width / 2, y: plane.height / 2, zoom }
+  }
+
+  function showCamera() {
+    stage.style.setProperty('--camera-x', String(camera.x))
+    stage.style.setProperty('--camera-y', String(camera.y))
+    stage.style.setProperty('--camera-zoom', String(camera.zoom))
+  }
+
+  /** @param {Camera} c */
+  function cameraTransform(c) {
+    return 'scale(' + fitScale * c.zoom + ') translate(' + -c.x + 'px, ' + -c.y + 'px)'
+  }
+
+  /**
+   * How the camera gets from one slide to another: it stays for a morph, pans to a near slide,
+   * arcs (pulls back, crosses and comes in) for a link, Back or a hop of more than two slides,
+   * and cross-fades when the viewer prefers reduced motion.
+   * @param {Slide} from @param {Slide} to
+   */
+  function cameraPath(from, to) {
+    if (sameSpot(from, to)) return 'stay'
+    if (reduced.matches) return 'fade'
+    const hops = Math.abs(visible.indexOf(to) - visible.indexOf(from))
+    return leaping || !visible.includes(from) || !visible.includes(to) || hops > 2 ? 'arc' : 'pan'
+  }
+
+  /**
+   * The camera part way along a move, eased in and out. Zoom changes evenly in scale steps. An arc
+   * dips to `low` at the middle.
+   * @param {Camera} a @param {Camera} b @param {number} t @param {number} [low]
+   */
+  function between(a, b, t, low) {
+    const e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2
+    const za = Math.log(a.zoom), zb = Math.log(b.zoom)
+    const dip = low === undefined ? 0 : Math.min(0, Math.log(low) - (za + zb) / 2) * Math.sin(Math.PI * e)
+    return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, zoom: Math.exp(za + (zb - za) * e + dip) }
+  }
+
+  /**
+   * Move the camera. The resting position is set at once; the flight is an animation over it,
+   * so a key press or a resize can always land it.
+   * @param {Camera} target @param {string} path @param {Slide} [from]
+   */
+  function aim(target, path, from) {
+    land()
+    if (!planeOn) return
+    const start = camera
+    camera = target
+    showCamera()
+    // Ink is drawn over the page, so it follows its element through the move (to the map and back too).
+    scheduleInk()
+    stage.dataset.camera = path
+    if (!stage.animate || path === 'stay') return
+    if (path === 'fade') {
+      const a = from && spots.get(from), b = active && spots.get(active)
+      if (from && a && b && from !== active) {
+        // The outgoing slide fades out over the incoming one.
+        const over = 'translate(' + (b.x - a.x) + 'px, ' + (b.y - a.y) + 'px)'
+        flight = from.element.animate([{ transform: over, opacity: 1, zIndex: 1, visibility: 'visible' },
+          { transform: over, opacity: 0, zIndex: 1, visibility: 'visible' }], { duration: 250, easing: 'ease-out' })
+      } else flight = stage.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
+    } else {
+      const vw = innerWidth / fitScale, vh = innerHeight / fitScale
+      const low = path === 'arc' ? Math.max(.2, Math.min(.75, .9 * Math.min(vw / (Math.abs(target.x - start.x) + width),
+        vh / (Math.abs(target.y - start.y) + height)))) : undefined
+      const frames = Array.from({ length: 17 }, (_, i) => ({ transform: cameraTransform(between(start, target, i / 16, low)) }))
+      flight = stage.animate(frames, { duration: path === 'arc' ? 900 : 700 })
+    }
+    flight.onfinish = land
+    // Landing early cancels the flight, which rejects this promise by design.
+    flight.finished?.catch(() => {})
+  }
+
+  /** Finish the flight in progress at its destination. */
+  function land() {
+    const done = flight
+    flight = undefined
+    if (done) { done.onfinish = null; done.cancel() }
+    if (landing) {
+      landing = false
+      updatePlane()
+    }
+  }
+
+  /**
+   * Called by select() once the new slide is active.
+   * @param {Slide | undefined} previous @param {Slide | undefined} slide
+   */
+  function travelTo(previous, slide) {
+    const fromMap = !!overview && !refreshing
+    if (fromMap) closeOverview()
+    if (planeOn && (refreshing || (slide && !spots.has(slide)))) placeSlides()
+    updatePlane()
+    if (!planeOn || !slide) return
+    if (previous?.element !== slide.element) {
+      quiet(previous)
+      wake(slide)
+    }
+    if (overview) {
+      camera = overviewCamera()
+      showCamera()
+      drawMap()
+    } else if (fromMap) aim(slideCamera(slide), reduced.matches ? 'fade' : 'pan')
+    else if (previous && previous.element !== slide.element && spots.has(previous) && !refreshing) aim(slideCamera(slide), cameraPath(previous, slide), previous)
+    else if (previous?.element !== slide.element || !flight || refreshing) {
+      land()
+      if (!planeOn) return
+      camera = slideCamera(slide)
+      showCamera()
+    }
+  }
+
+  // The map overview: the camera pulls back until the whole map fits. A line joins the route,
+  // an outline marks the slide that Enter or a click flies to, and visited slides are dimmer.
+  const svg = 'http://www.w3.org/2000/svg'
+  const mapLayer = document.createElement('div')
+  mapLayer.className = 'deck-map'
+  const mapLine = document.createElementNS(svg, 'svg')
+  mapLine.setAttribute('aria-hidden', 'true')
+  const mapPath = document.createElementNS(svg, 'path')
+  mapLine.append(mapPath)
+  const mapHere = document.createElement('div')
+  mapHere.className = 'deck-map-here'
+  const mapPick = document.createElement('div')
+  mapPick.className = 'deck-map-pick'
+  const mapLabel = document.createElement('p')
+  mapLabel.className = 'deck-map-label'
+  mapLabel.setAttribute('aria-live', 'polite')
+  mapLayer.append(mapLine, mapHere, mapPick, mapLabel)
+
+  /** @param {boolean} [open] Toggles when left out. */
+  function showMap(open = !overview) {
+    if (open === !!overview || !active || mode !== 'present' || preview || printing.matches || looping()) return
+    finishMorph?.()
+    if (open) {
+      overview = { pick: active }
+      updatePlane()
+      root.setAttribute('data-overview', '')
+      aim(overviewCamera(), reduced.matches ? 'fade' : 'overview')
+      drawMap()
+      stage.dispatchEvent(new CustomEvent('deck:map', { bubbles: true, detail: { open: true } }))
+    } else {
+      closeOverview()
+      markMap()
+      aim(slideCamera(active), reduced.matches ? 'fade' : 'pan')
+    }
+  }
+
+  function closeOverview() {
+    overview = undefined
+    landing = travel !== 'fly'
+    root.removeAttribute('data-overview')
+    mapLayer.remove()
+    stage.dispatchEvent(new CustomEvent('deck:map', { bubbles: true, detail: { open: false } }))
+  }
+
+  /** @param {Slide} slide */
+  function chooseOnMap(slide) {
+    if (slide === active) showMap(false)
+    else if (visible.includes(slide)) select(slide, 0)
+    else jump(slide.id)
+  }
+
+  /** Slides that show on the map: one of each stack. */
+  function mapTops() {
+    return Array.from(spots.keys()).filter(slide => !slide.element.hasAttribute('data-map-under'))
+  }
+
+  /** @param {number} x @param {number} y Viewport coordinates. */
+  function slideAt(x, y) {
+    const scale = fitScale * camera.zoom
+    const px = camera.x + (x - innerWidth / 2) / scale, py = camera.y + (y - innerHeight / 2) / scale
+    return mapTops().find(slide => {
+      const spot = /** @type {Spot} */ (spots.get(slide))
+      return px >= spot.x && px <= spot.x + width && py >= spot.y && py <= spot.y + height
+    })
+  }
+
+  /** Move the outline to the nearest slide in a direction. @param {number} dx @param {number} dy */
+  function movePick(dx, dy) {
+    if (!overview) return
+    const from = /** @type {Spot} */ (spots.get(overview.pick))
+    let best, score = Infinity
+    for (const slide of mapTops()) {
+      const spot = /** @type {Spot} */ (spots.get(slide))
+      const along = (spot.x - from.x) * dx + (spot.y - from.y) * dy
+      const aside = Math.abs((spot.x - from.x) * dy) + Math.abs((spot.y - from.y) * dx)
+      if (along > 0 && along + 2 * aside < score) { score = along + 2 * aside; best = slide }
+    }
+    if (best) {
+      overview.pick = best
+      drawMap()
+    }
+  }
+
+  function drawMap() {
+    if (!overview) return
+    const scale = fitScale * camera.zoom
+    /** @param {number} x @param {number} y */
+    const at = (x, y) => (innerWidth / 2 + (x - camera.x) * scale) + ',' + (innerHeight / 2 + (y - camera.y) * scale)
+    let line = ''
+    for (let i = 1; i < visible.length; i++) {
+      const a = spots.get(/** @type {Slide} */ (visible[i - 1])), b = spots.get(/** @type {Slide} */ (visible[i]))
+      if (!a || !b || (a.x === b.x && a.y === b.y)) continue
+      // Neighbours share a row or a column, so the line crosses only the gap between them.
+      if (a.y === b.y) line += 'M' + at(Math.min(a.x, b.x) + width, a.y + height / 2) + 'L' + at(Math.max(a.x, b.x), a.y + height / 2)
+      else line += 'M' + at(a.x + width / 2, Math.min(a.y, b.y) + height) + 'L' + at(a.x + width / 2, Math.max(a.y, b.y))
+    }
+    mapPath.setAttribute('d', line)
+    /** @param {HTMLElement} box @param {Slide} slide */
+    function frame(box, slide) {
+      const spot = /** @type {Spot} */ (spots.get(slide))
+      const [left, top] = at(spot.x, spot.y).split(',')
+      Object.assign(box.style, { left: left + 'px', top: top + 'px', width: width * scale + 'px', height: height * scale + 'px' })
+    }
+    const pick = overview.pick
+    frame(mapPick, pick)
+    if (active) frame(mapHere, active)
+    mapHere.hidden = pick === active
+    const where = visible.includes(pick) ? (visible.indexOf(pick) + 1) + ' of ' + visible.length : 'Off route'
+    mapLabel.textContent = 'Map · ' + (routes.find(item => item.id === route)?.title ?? 'All slides') + ' — ' + where + ': ' + slideTitle(pick)
+    if (!mapLayer.isConnected) document.body.append(mapLayer)
+  }
+
+  /** @param {string} key */
+  function mapKey(key) {
+    if (!overview) return false
+    switch (key) {
+      case 'ArrowRight': movePick(1, 0); break
+      case 'ArrowLeft': movePick(-1, 0); break
+      case 'ArrowDown': movePick(0, 1); break
+      case 'ArrowUp': movePick(0, -1); break
+      case 'Enter': chooseOnMap(overview.pick); break
+      case 'Escape': case 'm': case 'M': showMap(false); break
+      default: return false
+    }
+    return true
+  }
+
+  /** @param {'cut' | 'fly'} value */
+  function setTravel(value) {
+    if (value !== 'cut' && value !== 'fly') return
+    travelChoice = travel = value
+    updatePlane()
+  }
+  /** @param {Slide} from @param {Slide} to */
+  function prepareMorph(from, to) {
+    const order = route ? visible : slides
+    const settings = order.indexOf(to) > order.indexOf(from) ? to : from
+    if (mode !== 'present' || preview || reduced.matches || printing.matches || !from.element.animate || !morphLinked(from, to) ||
+        (planeOn && (overview || !sameSpot(from, to)))) return
+    // Measure with the camera at rest.
+    land()
     const before = measure(from.element)
     const shared = new Set(before.map(part => part.key).filter(Boolean))
     if (!Array.from(to.element.querySelectorAll('[data-k]')).some(el => shared.has(el.getAttribute('data-k')))) return
@@ -250,6 +709,11 @@
       slide.step = step === 'end' ? slide.steps : Math.max(0, Math.min(slide.steps, Math.trunc(step) || 0))
       slide.element.setAttribute('data-active', '')
       renderSteps(slide)
+      if (mode === 'present' && !preview) visited.add(slide.id)
+    }
+    travelTo(previous, slide)
+    if (slide) {
+      placeLens(slide)
       if (morph) morph()
       updateHash()
       if (previous?.element !== slide.element) {
@@ -259,8 +723,8 @@
       }
       if (slide.step !== oldStep) {
         const from = slides.findIndex(item => item.id === previous?.id)
-        const travel = from < 0 ? 0 : slides.indexOf(slide) - from
-        const direction = Math.sign(travel || slide.step - oldStep)
+        const moved = from < 0 ? 0 : slides.indexOf(slide) - from
+        const direction = Math.sign(moved || slide.step - oldStep)
         slide.element.dispatchEvent(new CustomEvent('deck:step', {
           bubbles: true, detail: { id: slide.id, step: slide.step, steps: slide.steps, direction }
         }))
@@ -270,6 +734,9 @@
     updateControls()
     scheduleLoop()
     syncEmbeds()
+    drawLens()
+    syncCameras()
+    scheduleInk()
   }
 
   /** @param {string | number} target @param {number | 'end'} [step] */
@@ -286,7 +753,7 @@
     const target = slides.find(slide => slide.id === id)
     if (!target || !active || (target === active && active.step === step)) return
     origins.push({ id: active.id, step: active.step })
-    select(target, step)
+    leap(() => select(target, step))
     historyChanged()
     if (mode === 'scroll') target.element.scrollIntoView()
   }
@@ -300,9 +767,15 @@
       const caller = slides.find(slide => slide.id === entry.id)
       if (caller && Number.isSafeInteger(entry.step)) origins.push({ id: caller.id, step: Math.max(0, Math.min(caller.steps, entry.step)) })
     }
-    select(target, step)
+    leap(() => select(target, step))
     historyChanged()
     if (mode === 'scroll') target.element.scrollIntoView()
+  }
+
+  /** Run a move that the camera treats as a long hop. @param {() => void} move */
+  function leap(move) {
+    leaping = true
+    try { move() } finally { leaping = false }
   }
 
   function historyChanged() {
@@ -313,7 +786,7 @@
     const origin = origins.pop()
     const target = slides.find(slide => slide.id === origin?.id)
     if (target && origin) {
-      select(target, origin.step)
+      leap(() => select(target, origin.step))
       historyChanged()
       if (mode === 'scroll') target.element.scrollIntoView()
     }
@@ -324,6 +797,15 @@
     if (id === route || (id && !routes.some(item => item.id === id))) return
     route = id
     filterRoute()
+    if (planeOn) {
+      placeSlides()
+      if (active) {
+        camera = overview ? overviewCamera() : slideCamera(active)
+        showCamera()
+      }
+      markMap()
+      drawMap()
+    }
     updateHash(true)
     if (!active) select(visible[0])
     if (mode === 'scroll') active?.element.scrollIntoView()
@@ -377,6 +859,7 @@
   function setMode(value) {
     if (!isMode(value)) return
     finishMorph?.()
+    if (overview && value !== 'present') closeOverview()
     mode = value
     root.dataset.mode = value
     fit()
@@ -390,9 +873,11 @@
       updateSpeaker()
     }
     if (mode === 'scroll') active?.element.scrollIntoView()
+    updatePlane()
     updateControls()
     scheduleLoop()
     syncBlocks()
+    drawLens()
   }
 
   function filterRoute() {
@@ -430,6 +915,7 @@
       slide.element.removeAttribute('data-active')
       renderSteps(slide)
     }
+    measureFrames()
     const [id, hashStep] = fromHash ? location.hash.slice(1).split('/') : [active?.id]
     const historyLength = origins.length
     for (let i = origins.length - 1; i >= 0; i--) {
@@ -440,7 +926,8 @@
     const fallback = visible[Math.max(0, Math.min(lastIndex, visible.length - 1))] ?? available[0]
     const target = found ?? fallback
     const step = found && fromHash ? stepNumber(hashStep) : target?.step
-    select(target, step, target ? oldSteps.get(target.id) ?? 0 : 0)
+    refreshing = true
+    try { select(target, step, target ? oldSteps.get(target.id) ?? 0 : 0) } finally { refreshing = false }
     if (origins.length !== historyLength) historyChanged()
     if (mode === 'scroll') target?.element.scrollIntoView()
     syncBlocks()
@@ -491,7 +978,7 @@
   let loopTimer
   /** @type {number | undefined} */
   let idleTimer
-  function looping() { return mode === 'present' && loopSeconds > 0 && !preview && !printing.matches && !reduced.matches }
+  function looping() { return mode === 'present' && loopSeconds > 0 && !preview && !glance && !printing.matches && !reduced.matches }
   function pointerMoved() {
     if (!looping() || paused) return
     root.removeAttribute('data-pointer-idle')
@@ -533,6 +1020,8 @@
   for (const type of ['keydown', 'click']) document.addEventListener(type, loopInput, true)
   for (const media of [reduced, printing]) media.addEventListener('change', () => {
     finishMorph?.()
+    if (overview && printing.matches) closeOverview()
+    updatePlane()
     scheduleLoop()
     updateControls()
     syncBlocks()
@@ -551,6 +1040,7 @@
   function onKey(event) {
     if (finishMorph) { event.preventDefault(); finishMorph(); return }
     if (mode !== 'present' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+    if (mapKey(event.key)) { event.preventDefault(); return }
     // Keys belong to a focused block. Escape hands focus back, and a clicker's page keys
     // still move the talk on unless the presenter is typing.
     if (insideBlock(event.target)) {
@@ -568,6 +1058,8 @@
         else root.requestFullscreen?.().catch(() => {})
         break
       case 'n': openSpeaker(); break
+      case 'm': showMap(); break
+      case 'l': lensEnabled = !lensEnabled; drawLens(); break
       default: return
     }
     event.preventDefault()
@@ -594,6 +1086,11 @@
       return node.matches('p, li, br, div') ? content + '\n' : content
     }
     return read(element).trim()
+  }
+
+  /** @param {Slide} slide */
+  function slideTitle(slide) {
+    return slide.element.dataset.title || readableText(slide.element.querySelector('h1,h2,h3,h4,h5,h6')) || slide.id
   }
 
   function openSpeaker() {
@@ -628,7 +1125,7 @@
     /** @param {string} id */
     const field = id => /** @type {HTMLElement} */ (doc.getElementById(id))
     /** @param {Slide | undefined} slide */
-    const title = slide => slide?.element.dataset.title || readableText(slide?.element.querySelector('h1,h2,h3,h4,h5,h6') ?? null) || slide?.id
+    const title = slide => slide && slideTitle(slide)
     drawSpeaker = () => {
       field('current').textContent = title(active) ?? 'No slides'
       field('position').textContent = active ? 'Step ' + active.step + ' of ' + active.steps : ''
@@ -751,6 +1248,7 @@
       }
     }
     syncEmbeds()
+    syncCameras()
   }
 
   /** @param {string} name @param {(element: HTMLElement, api: object) => unknown} setup */
@@ -830,6 +1328,461 @@
     }
   }
 
+  // A lens layer is one direct child of a slide marked data-lens: a second picture of the slide
+  // (or, with data-lens-over, of one keyed element) that shows only inside a lens under the
+  // pointer while presenting. It is never shown in print, scroll view or the editor's still views.
+  let lensEnabled = true
+  /** @type {{x: number, y: number} | null} The local pointer, in viewport pixels. */
+  let lensPointer = null
+  /** @type {{x: number, y: number} | null} A host's pointer, as fractions of the slide. */
+  let lensRemote = null
+  let lensFrame = 0
+
+  /** @param {Slide | undefined} slide */
+  function lensOf(slide) {
+    const layer = slide?.element.querySelector(':scope > [data-lens]')
+    return layer instanceof HTMLElement ? layer : null
+  }
+
+  /** Size the layer to the element it covers, in design pixels. @param {Slide} slide */
+  function placeLens(slide) {
+    const layer = lensOf(slide)
+    root.toggleAttribute('data-lens-slide', !!layer && slide === active)
+    if (!layer) return
+    const size = Number(layer.dataset.lensSize)
+    layer.style.setProperty('--lens-size', (Number.isFinite(size) && size > 0 ? size : 260) + 'px')
+    const key = layer.dataset.lensOver
+    const target = key ? Array.from(slide.element.querySelectorAll('[data-k]'))
+      .find(el => el.getAttribute('data-k') === key && !layer.contains(el)) : undefined
+    const sides = ['left', 'top', 'width', 'height']
+    if (!target) { for (const side of sides) layer.style.removeProperty('--lens-' + side); return }
+    const frame = slide.element.getBoundingClientRect(), box = target.getBoundingClientRect()
+    const zoom = frame.width / slide.element.offsetWidth || 1
+    const values = [(box.left - frame.left) / zoom - slide.element.clientLeft, (box.top - frame.top) / zoom - slide.element.clientTop,
+      box.width / zoom, box.height / zoom]
+    sides.forEach((side, i) => layer.style.setProperty('--lens-' + side, Math.round((values[i] ?? 0) * 100) / 100 + 'px'))
+  }
+
+  function drawLens() {
+    lensFrame = 0
+    // While the pen is on, the pointer draws: the lens waits until it is off again.
+    const layer = mode === 'present' && lensEnabled && !drawing && !printing.matches ? lensOf(active) : null
+    for (const other of stage.querySelectorAll('.lens-on')) if (other !== layer) other.classList.remove('lens-on')
+    if (!layer || !active) return
+    const frame = active.element.getBoundingClientRect()
+    const point = lensRemote ? { x: frame.left + lensRemote.x * frame.width, y: frame.top + lensRemote.y * frame.height } : lensPointer
+    if (!point || point.x < frame.left || point.x > frame.right || point.y < frame.top || point.y > frame.bottom) {
+      layer.classList.remove('lens-on')
+      return
+    }
+    layer.classList.add('lens-on')
+    const box = layer.getBoundingClientRect()
+    const zoom = box.width / layer.offsetWidth || 1
+    layer.style.setProperty('--lens-x', Math.round((point.x - box.left) / zoom) + 'px')
+    layer.style.setProperty('--lens-y', Math.round((point.y - box.top) / zoom) + 'px')
+  }
+
+  function scheduleLens() {
+    if (!lensFrame) lensFrame = requestAnimationFrame(drawLens)
+  }
+
+  /** @param {PointerEvent} event */
+  function lensPointerMoved(event) {
+    // A finger drags the lens. A lifted finger, or a pointer leaving the window, puts it away.
+    const gone = event.type === 'pointerout' ? !event.relatedTarget : event.pointerType === 'touch' && (event.type === 'pointerup' || event.type === 'pointercancel')
+    lensPointer = gone ? null : { x: event.clientX, y: event.clientY }
+    if (lensOf(active)) scheduleLens()
+  }
+  for (const type of ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'pointerout']) {
+    document.addEventListener(type, event => lensPointerMoved(/** @type {PointerEvent} */ (event)), { passive: true })
+  }
+
+  /** A host moves the lens from another window. Null puts it away. @param {{x: number, y: number} | null} point */
+  function setLens(point) {
+    const valid = point && [point.x, point.y].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1)
+    lensRemote = valid ? { x: point.x, y: point.y } : null
+    drawLens()
+  }
+
+  // Device frames draw their bezels in hundredths of the element's width, so they scale with it.
+  const framed = ':scope > section.slide :is([data-frame], [style*="--tilt-"])'
+  /** @param {Element} element */
+  function sizeFrame(element) {
+    if (!(element instanceof HTMLElement)) return
+    const unit = element.offsetWidth / 100 + 'px'
+    if (element.style.getPropertyValue('--frame-unit') !== unit) element.style.setProperty('--frame-unit', unit)
+  }
+  const frameSizes = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
+    for (const entry of entries) sizeFrame(entry.target)
+  }) : undefined
+  function measureFrames() {
+    frameSizes?.disconnect()
+    for (const element of stage.querySelectorAll(framed)) {
+      sizeFrame(element)
+      frameSizes?.observe(element)
+    }
+  }
+
+  // Camera elements ([data-camera]) show the presenter's camera, cropped to fill, while presenting
+  // (or when a host sets data-cameras="live" on <html>). The browser asks for permission; refused or
+  // missing, the element stays an empty shape. The stream opens one slide ahead and closes once no
+  // camera element is within one slide. The live <video> is the only node added, and removed again.
+  /** @type {Map<HTMLElement, HTMLVideoElement>} */
+  const cameraFeeds = new Map()
+  /** @type {MediaStream | undefined} */
+  let cameraStream
+  let cameraOpening = false
+  let cameraRefused = false
+
+  function camerasLive() {
+    const host = root.dataset.cameras
+    if (host === 'off' || mode === 'print' || printing.matches || preview) return false
+    return host === 'live' || mode === 'present'
+  }
+
+  function camerasInReach() {
+    if (!camerasLive() || !active) return []
+    const near = mode === 'present' ? [adjacent(-1), active, adjacent(1)] : [active]
+    return near.flatMap(slide => slide ? Array.from(/** @type {NodeListOf<HTMLElement>} */ (slide.element.querySelectorAll('[data-camera]'))) : [])
+      .filter(element => !element.closest('aside.notes'))
+  }
+
+  function stopCamera() {
+    for (const [element, video] of cameraFeeds) {
+      video.remove()
+      element.removeAttribute('data-camera-state')
+    }
+    cameraFeeds.clear()
+    cameraStream?.getTracks().forEach(track => track.stop())
+    cameraStream = undefined
+  }
+
+  /** A host names the camera by its label: <html data-camera-device> or ?camera=. Otherwise the system default. */
+  async function openCamera() {
+    const devices = navigator.mediaDevices
+    if (!devices?.getUserMedia) throw new Error('No camera access in this browser')
+    const wanted = root.dataset.cameraDevice || query.get('camera') || ''
+    /** @type {MediaTrackConstraints | boolean} */
+    let video = true
+    if (wanted) {
+      const list = await devices.enumerateDevices().catch(() => [])
+      const match = list.find(device => device.kind === 'videoinput' && device.label === wanted)
+      if (match?.deviceId) video = { deviceId: { exact: match.deviceId } }
+    }
+    return devices.getUserMedia({ video, audio: false })
+  }
+
+  function syncCameras() {
+    const wanted = new Set(camerasInReach())
+    for (const [element, video] of cameraFeeds) {
+      if (wanted.has(element) && element.contains(video)) continue
+      video.remove()
+      element.removeAttribute('data-camera-state')
+      cameraFeeds.delete(element)
+    }
+    if (!wanted.size) { stopCamera(); return }
+    if (cameraRefused || cameraOpening) return
+    if (!cameraStream) {
+      cameraOpening = true
+      openCamera().then(stream => { cameraStream = stream }, () => { cameraRefused = true })
+        .finally(() => { cameraOpening = false; syncCameras() })
+      return
+    }
+    for (const element of wanted) {
+      if (cameraFeeds.has(element)) continue
+      const video = document.createElement('video')
+      video.dataset.cameraFeed = ''
+      video.setAttribute('aria-hidden', 'true')
+      video.muted = true
+      video.playsInline = true
+      video.autoplay = true
+      video.srcObject = cameraStream
+      element.append(video)
+      element.setAttribute('data-camera-state', 'live')
+      cameraFeeds.set(element, video)
+      video.play()?.catch(() => {})
+    }
+  }
+
+  function restartCamera() {
+    stopCamera()
+    cameraRefused = false
+    syncCameras()
+  }
+
+  // Ink. In present mode D turns drawing on and off, X switches between the slide's accent and a
+  // colour that contrasts with its background, Z removes the slide's last stroke and Shift+Z
+  // clears the slide. A stroke belongs to the element it started on (the nearest data-k, else the
+  // slide) and keeps its points as fractions of that element's box, so it follows the element
+  // through steps, window resizes and a morph onto the next slide. Ink is held in memory only.
+  /** @typedef {{id: string, slide: string, key: string, colour: 0 | 1, points: number[]}} Stroke */
+  /** @typedef {{type: 'stroke', stroke: Stroke} | {type: 'remove', ids: string[]}} InkChange */
+  /** @type {Stroke[]} */
+  let strokes = []
+  let drawing = false
+  /** @type {0 | 1} */
+  let inkColour = 0
+  /** @type {{stroke: Stroke, anchor: Element, pointer: number | null, x: number, y: number} | undefined} */
+  let pen
+  let inkFrame = 0
+  let publishFrame = 0
+  const inkLayer = document.createElementNS(svg, 'svg')
+  inkLayer.setAttribute('class', 'deck-ink')
+  inkLayer.setAttribute('aria-hidden', 'true')
+  document.body.append(inkLayer)
+  // An anchor thinner than this (in design pixels) would stretch the ink, so its parent takes it.
+  const thinnest = 24
+
+  function deckScale() { return stage.getBoundingClientRect().width / width || 1 }
+
+  /** @param {Element} section @param {string} key */
+  function keyed(section, key) {
+    return Array.from(section.querySelectorAll('[data-k]')).find(el => el.getAttribute('data-k') === key && !el.closest('aside.notes'))
+  }
+
+  /** @param {Slide} slide */
+  function morphsIn(slide) {
+    return slide.element.hasAttribute('data-morph') || !!(route && stage.dataset.routeMorph?.split(' ').includes(slide.id))
+  }
+
+  /** A keyed stroke also shows on slides that reach its own slide through a run of morphs. @param {string} from @param {Slide} to @param {string} key */
+  function morphCarries(from, to, key) {
+    const order = route ? visible : slides
+    const a = order.findIndex(slide => slide.id === from), b = order.indexOf(to)
+    if (a < 0 || b < 0) return false
+    for (let i = Math.min(a, b) + 1; i <= Math.max(a, b); i++) {
+      const slide = order[i]
+      if (!slide || !morphsIn(slide) || !keyed(slide.element, key)) return false
+    }
+    return true
+  }
+
+  /** The element a stroke is drawn on right now, if it is shown. @param {Stroke} stroke */
+  function anchorOf(stroke) {
+    if (!active || mode !== 'present') return
+    if (!stroke.key) return stroke.slide === active.id ? active.element : undefined
+    if (stroke.slide !== active.id && !morphCarries(stroke.slide, active, stroke.key)) return
+    const el = keyed(active.element, stroke.key)
+    if (!el || el.closest('[data-s]:not(.is-on)') || getComputedStyle(el).visibility === 'hidden') return
+    const box = el.getBoundingClientRect()
+    return box.width && box.height ? el : undefined
+  }
+
+  /** @param {Element | null} target */
+  function anchorFor(target) {
+    const slide = active?.element
+    if (!slide) return
+    const smallest = thinnest * deckScale()
+    let el = target && slide.contains(target) ? target.closest('[data-k]') : null
+    while (el && el !== slide && slide.contains(el)) {
+      const box = el.getBoundingClientRect()
+      if (box.width >= smallest && box.height >= smallest && !el.closest('aside.notes')) return el
+      el = el.parentElement?.closest('[data-k]') ?? null
+    }
+    return slide
+  }
+
+  /** @param {Element} slide */
+  function darkBackground(slide) {
+    for (let el = /** @type {Element | null} */ (slide); el; el = el.parentElement) {
+      const colour = getComputedStyle(el).backgroundColor
+      const [r = 0, g = 0, b = 0, a = 1] = colour.match(/[\d.]+/g)?.map(Number) ?? []
+      if (colour.startsWith('rgb') && a > 0) return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
+    }
+    return false
+  }
+
+  /** @param {0 | 1} choice */
+  function inkPaint(choice) {
+    const slide = active?.element
+    if (!slide) return 'transparent'
+    if (choice === 1) return darkBackground(slide) ? '#ffffff' : '#141414'
+    return getComputedStyle(slide).getPropertyValue('--accent').trim() || '#d9480f'
+  }
+
+  /**
+   * Points are x, y fractions of the anchor's box. The curve runs through the midpoints between
+   * samples with each sample as the control point, which smooths the jitter of a hand-drawn line.
+   * @param {number[]} points @param {{left: number, top: number, width: number, height: number}} box
+   */
+  function inkPath(points, box) {
+    /** @param {number} n */
+    const r = n => Math.round(n * 10) / 10
+    /** @param {number} i */
+    const at = i => [box.left + (points[2 * i] ?? 0) * box.width, box.top + (points[2 * i + 1] ?? 0) * box.height]
+    const count = Math.floor(points.length / 2)
+    if (!count) return ''
+    const [x0 = 0, y0 = 0] = at(0)
+    let d = 'M' + r(x0) + ' ' + r(y0)
+    if (count === 1) return d + 'h.01'
+    for (let i = 1; i < count - 1; i++) {
+      const [x = 0, y = 0] = at(i), [nx = 0, ny = 0] = at(i + 1)
+      d += 'Q' + r(x) + ' ' + r(y) + ' ' + r((x + nx) / 2) + ' ' + r((y + ny) / 2)
+    }
+    const [x = 0, y = 0] = at(count - 1)
+    return d + 'L' + r(x) + ' ' + r(y)
+  }
+
+  function scheduleInk() {
+    if (!inkFrame && strokes.length) inkFrame = requestAnimationFrame(drawInk)
+  }
+
+  function drawInk() {
+    inkFrame = 0
+    const weight = String(Math.max(2, 6 * deckScale()))
+    const paths = []
+    for (const stroke of strokes) {
+      const anchor = anchorOf(stroke)
+      if (!anchor) continue
+      const path = document.createElementNS(svg, 'path')
+      path.setAttribute('d', inkPath(stroke.points, anchor.getBoundingClientRect()))
+      path.setAttribute('data-stroke', stroke.id)
+      path.setAttribute('stroke', inkPaint(stroke.colour))
+      path.setAttribute('stroke-width', weight)
+      paths.push(path)
+    }
+    inkLayer.replaceChildren(...paths)
+    // Follow anchors while a step reveal or a morph is still moving them.
+    if (paths.length && document.getAnimations?.().some(animation => animation.playState === 'running')) scheduleInk()
+  }
+
+  /** @param {InkChange} change */
+  function publishInk(change) {
+    stage.dispatchEvent(new CustomEvent('deck:ink', { bubbles: true, detail: change }))
+  }
+
+  /** @param {Stroke} stroke */
+  function strokeChange(stroke) { return { type: /** @type {const} */ ('stroke'), stroke: { ...stroke, points: stroke.points.slice() } } }
+
+  /** @param {number} x @param {number} y @param {Element | null} target client coordinates and the element under them */
+  function beginStroke(x, y, target) {
+    endStroke()
+    const anchor = mode === 'present' ? anchorFor(target) : undefined
+    if (!active || !anchor) return
+    const key = anchor === active.element ? '' : anchor.getAttribute('data-k') ?? ''
+    const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+    const stroke = { id, slide: active.id, key, colour: inkColour, points: [] }
+    strokes.push(stroke)
+    pen = { stroke, anchor, pointer: null, x: -Infinity, y: -Infinity }
+    addPoint(x, y)
+  }
+
+  /** @param {number} x @param {number} y */
+  function addPoint(x, y) {
+    // Hosts relay strokes of up to 2,000 points.
+    if (!pen || Math.hypot(x - pen.x, y - pen.y) < 2 || pen.stroke.points.length >= 4000) return
+    const box = pen.anchor.getBoundingClientRect()
+    if (!box.width || !box.height) return
+    const fraction = /** @param {number} n */ n => Math.round(n * 10000) / 10000
+    pen.x = x
+    pen.y = y
+    pen.stroke.points.push(fraction((x - box.left) / box.width), fraction((y - box.top) / box.height))
+    scheduleInk()
+    if (!publishFrame) publishFrame = requestAnimationFrame(() => {
+      publishFrame = 0
+      if (pen) publishInk(strokeChange(pen.stroke))
+    })
+  }
+
+  function endStroke() {
+    if (!pen) return
+    const { stroke } = pen
+    pen = undefined
+    if (stroke.points.length) publishInk(strokeChange(stroke))
+    else strokes = strokes.filter(item => item !== stroke)
+  }
+
+  /** @param {string[]} ids @param {boolean} [relayed] a change from another window is not published again */
+  function removeStrokes(ids, relayed = false) {
+    const gone = new Set(ids)
+    if (!strokes.some(stroke => gone.has(stroke.id))) return
+    if (pen && gone.has(pen.stroke.id)) pen = undefined
+    strokes = strokes.filter(stroke => !gone.has(stroke.id))
+    if (!strokes.length) inkLayer.replaceChildren()
+    scheduleInk()
+    if (!relayed) publishInk({ type: 'remove', ids: ids.filter(id => gone.has(id)) })
+  }
+
+  function undoInk() {
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      const stroke = strokes[i]
+      if (stroke && anchorOf(stroke)) { removeStrokes([stroke.id]); return }
+    }
+  }
+
+  function clearSlideInk() {
+    removeStrokes(strokes.filter(stroke => stroke.slide === active?.id || anchorOf(stroke)).map(stroke => stroke.id))
+  }
+
+  /** A host relays a change made in another window. It is not published again. @param {InkChange} change */
+  function applyInk(change) {
+    if (change?.type === 'remove' && Array.isArray(change.ids)) removeStrokes(change.ids, true)
+    if (change?.type !== 'stroke' || typeof change.stroke?.id !== 'string' || !Array.isArray(change.stroke.points)) return
+    const stroke = { ...change.stroke, points: change.stroke.points.slice() }
+    const index = strokes.findIndex(item => item.id === stroke.id)
+    if (index < 0) strokes.push(stroke)
+    else strokes[index] = stroke
+    scheduleInk()
+  }
+
+  /** @param {{drawing?: boolean, colour?: 0 | 1}} options */
+  function setInk({ drawing: on = drawing, colour = inkColour }) {
+    if (typeof on !== 'boolean' || (colour !== 0 && colour !== 1) || (on === drawing && colour === inkColour)) return
+    drawing = on
+    inkColour = colour
+    if (!drawing) endStroke()
+    root.toggleAttribute('data-ink-drawing', drawing && !preview)
+    drawLens()
+    stage.dispatchEvent(new CustomEvent('deck:ink-mode', { bubbles: true, detail: { drawing, colour } }))
+  }
+
+  /** A host draws for a pointer it tracks itself, in client coordinates. @param {'down' | 'move' | 'up'} phase @param {number} x @param {number} y */
+  function inkPointer(phase, x, y) {
+    if (phase === 'down') beginStroke(x, y, document.elementFromPoint(x, y))
+    else addPoint(x, y)
+    if (phase === 'up') endStroke()
+  }
+
+  // On the map a click picks a slide: a stroke there would belong to the current slide but lie over another.
+  function drawsHere() { return drawing && mode === 'present' && !preview && !overview }
+  window.addEventListener('pointerdown', event => {
+    if (!drawsHere() || event.button !== 0 || !event.isPrimary || event.target === viewLink) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    beginStroke(event.clientX, event.clientY, event.target instanceof Element ? event.target : null)
+    if (pen) pen.pointer = event.pointerId
+  }, true)
+  window.addEventListener('pointermove', event => {
+    if (pen?.pointer === event.pointerId) addPoint(event.clientX, event.clientY)
+  }, true)
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, event => {
+      if (pen?.pointer !== /** @type {PointerEvent} */ (event).pointerId) return
+      if (type === 'pointerup') addPoint(/** @type {PointerEvent} */ (event).clientX, /** @type {PointerEvent} */ (event).clientY)
+      endStroke()
+    }, true)
+  }
+  // While drawing, a click is part of a stroke: it neither advances the slide nor operates anything.
+  for (const type of ['click', 'dblclick', 'auxclick', 'contextmenu']) {
+    window.addEventListener(type, event => {
+      if (!drawsHere() || event.target === viewLink) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }, true)
+  }
+  document.addEventListener('keydown', event => {
+    if (mode !== 'present' || preview || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+        event.repeat || insideBlock(event.target) || isControl(event.target)) return
+    switch (event.key.toLowerCase()) {
+      case 'd': setInk({ drawing: !drawing }); break
+      case 'x': setInk({ colour: inkColour ? 0 : 1 }); break
+      case 'z': if (event.shiftKey) clearSlideInk(); else undoInk(); break
+      default: return
+    }
+    event.preventDefault()
+  })
+  document.addEventListener('deck:slide', () => endStroke())
+
   const api = {
     get count() { return visible.length },
     get current() {
@@ -841,16 +1794,36 @@
     get backTarget() { return origins.at(-1)?.id },
     get jumpHistory() { return origins.map(entry => ({ ...entry })) },
     setRoute, jump, back, restorePosition, goto: goTo, next, prev, setMode, refresh: () => scan(),
-    block: registerBlock, setBlockState
+    block: registerBlock, setBlockState, setLens,
+    get travel() { return travel },
+    setTravel,
+    get mapOpen() { return !!overview },
+    /** @param {boolean} [open] */
+    map: open => showMap(open === undefined ? undefined : !!open),
+    ink: Object.freeze({
+      get drawing() { return drawing },
+      get colour() { return inkColour },
+      set: setInk, pointer: inkPointer, undo: undoInk, clearSlide: clearSlideInk, apply: applyInk
+    })
   }
 
   Object.assign(window, { deck: api })
-  window.addEventListener('resize', () => { fit(); readPosition() })
-  window.addEventListener('pagehide', () => speaker?.close())
+  window.addEventListener('resize', () => { fit(); readPosition(); drawLens() })
+  // Fonts and pictures can move the element a lens layer covers.
+  window.addEventListener('load', () => { if (active) placeLens(active) })
+  void document.fonts?.ready.then(() => { if (active) placeLens(active) })
+  window.addEventListener('pagehide', () => { speaker?.close(); stopCamera() })
   document.addEventListener('keydown', onKey)
   document.addEventListener('click', event => {
     if (mode !== 'present' || event.defaultPrevented || event.button !== 0 ||
-        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || insideBlock(event.target)) return
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (overview) {
+      const slide = slideAt(event.clientX, event.clientY)
+      if (slide) chooseOnMap(slide)
+      event.preventDefault()
+      return
+    }
+    if (insideBlock(event.target)) return
     const control = isControl(event.target)
     if (control) {
       if (control.matches('a[href]') && active?.element.contains(control)) {
@@ -876,7 +1849,22 @@
   new MutationObserver(records => {
     if (mode === 'edit' && records.some(r => r.attributeName === 'data-steps')) slides.forEach(renderSteps)
     if (records.some(r => r.attributeName === 'data-blocks')) syncBlocks()
-  }).observe(root, { attributes: true, attributeFilter: ['data-steps', 'data-blocks'] })
+    if (records.some(r => r.attributeName === 'data-camera-device')) restartCamera()
+    else if (records.some(r => r.attributeName === 'data-cameras')) syncCameras()
+  }).observe(root, { attributes: true, attributeFilter: ['data-steps', 'data-blocks', 'data-cameras', 'data-camera-device'] })
+  // A pinch out on a trackpad (a wheel event with Control held) opens the map; a pinch in goes back in.
+  let pinch = 0
+  /** @type {number | undefined} */
+  let pinchTimer
+  window.addEventListener('wheel', event => {
+    if (!event.ctrlKey || mode !== 'present' || preview || looping()) return
+    event.preventDefault()
+    pinch += event.deltaY
+    window.clearTimeout(pinchTimer)
+    pinchTimer = window.setTimeout(() => { pinch = 0 }, 300)
+    if (pinch > 40 && !overview) { pinch = 0; showMap(true) }
+    else if (pinch < -40 && overview) { pinch = 0; chooseOnMap(slideAt(event.clientX, event.clientY) ?? overview.pick) }
+  }, { passive: false })
   window.addEventListener('online', syncEmbeds)
   window.addEventListener('offline', syncEmbeds)
   document.addEventListener('securitypolicyviolation', event => {

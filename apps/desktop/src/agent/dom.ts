@@ -40,6 +40,18 @@ export function resolveRef(root: ParentNode, ref: ElementRef) {
   return node
 }
 
+/** The layout box of an element. A tilted or framed element is measured without its tilt, so the
+ * selection outline and resize handles follow the box that width, height and translate change. */
+export function layoutRect(el: Element) {
+  if (!(el instanceof HTMLElement || el instanceof SVGElement) || !el.matches('[data-frame], [style*="--tilt-"]')) return el.getBoundingClientRect()
+  const style = el.getAttribute('style')
+  el.style.setProperty('transform', 'none', 'important')
+  const rect = el.getBoundingClientRect()
+  if (style === null) el.removeAttribute('style')
+  else el.setAttribute('style', style)
+  return rect
+}
+
 /** Interactive blocks and web embeds are selected whole. Their insides are never edited on the canvas. */
 export const blockSelector = '[data-block], iframe[data-embed]'
 
@@ -49,7 +61,7 @@ export function trying(target: EventTarget | null) {
 }
 
 export function editable(el: Element) {
-  return el instanceof HTMLElement && !el.closest(blockSelector) && !el.matches('section,aside,script,style,iframe,img,video,audio,br,hr,input,button,select,textarea,object,embed,canvas') &&
+  return el instanceof HTMLElement && !el.closest(blockSelector) && !el.matches('section,aside,script,style,iframe,img,video,audio,br,hr,input,button,select,textarea,object,embed,canvas,[data-camera]') &&
     Array.from(el.querySelectorAll('*')).every(child => inline.has(child.localName))
 }
 

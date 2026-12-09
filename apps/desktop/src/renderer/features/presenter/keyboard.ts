@@ -13,6 +13,7 @@ export function presenterKey(key: string, digits: string, slides: readonly { id:
       case 'home': command = { type: 'first' }; break
       case 'end': command = { type: 'last' }; break
       case 'b': case '.': command = { type: 'blank' }; break
+      case 'm': command = { type: 'map' }; break
       case 'escape': command = { type: 'end', confirm: true }; break
       default: return { digits: '', handled: false, command }
     }

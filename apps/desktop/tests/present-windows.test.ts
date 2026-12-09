@@ -89,6 +89,12 @@ it('routes only the active frames, preserves position on edit and closes the two
   const { revision } = stage!.webContents.send.mock.lastCall![1]
   await controls(presenter!.event, { type: 'next' })
   expect(stage!.webContents.send).toHaveBeenLastCalledWith('sw:stageControl', { type: 'next' })
+  await controls(presenter!.event, { type: 'lens', point: { x: .25, y: .5, extra: 1 } })
+  expect(stage!.webContents.send).toHaveBeenLastCalledWith('sw:stageControl', { type: 'lens', point: { x: .25, y: .5 } })
+  await controls(presenter!.event, { type: 'lens', point: null })
+  expect(stage!.webContents.send).toHaveBeenLastCalledWith('sw:stageControl', { type: 'lens', point: null })
+  await expect(Promise.resolve().then(() => controls(presenter!.event, { type: 'lens', point: { x: 2, y: 0 } })))
+    .rejects.toThrow('Expected a lens point inside the slide.')
   const current = { id: 'landmarks', index: 5, step: 1, steps: 3 }
   report({ type: 'current', current, revision: revision - 1 })
   expect(state().step).toBe(0)
