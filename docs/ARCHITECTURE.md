@@ -161,12 +161,12 @@ Development loads the player, editor and presentation agents, Claude guard and t
 
 `slidewright-speech` runs Apple's on-device SpeechAnalyzer on macOS 26 or later. The helper holds audio and transcripts in memory. It writes protocol messages to stdout and never saves or uploads a recording or transcript. macOS manages the language models and may download a missing model. If the reservation limit blocks installation, the helper releases its other locale reservations and retries once. Only microphone capture needs a privacy prompt. [Apple’s speech permission guide](https://developer.apple.com/documentation/speech/asking-permission-to-use-speech-recognition)
 
-`check` returns one object with `available` and, when unavailable, a reason of `needs-macos-26` or `unsupported-device`. `locales` returns BCP 47 tags in `supported`, `installed` and `default`. Use `listen` for the default microphone or `file <audio-file>` for a recording. Both accept `--locale <tag>`.
+`check` returns one object with `available` and, when unavailable, a reason of `needs-macos-26` or `unsupported-device`. `locales` returns BCP 47 tags in `supported`, `installed` and `default`. `devices` returns the audio inputs (built-in, USB, Bluetooth, virtual and Continuity microphones) as `devices: [{ id, name }]`, where `id` is the AVCaptureDevice unique ID, plus the `default` input's ID (empty when there is none). It needs neither macOS 26 nor microphone permission. Use `listen` for the default microphone or `file <audio-file>` for a recording. Both accept `--locale <tag>`. `listen --device <id>` captures from that microphone, or from the system default when it is not connected; `file` ignores `--device`.
 
 | JSON-line event | Fields | Meaning |
 | --- | --- | --- |
 | `preparing` | `progress` | Model installation fraction, from 0 to 1. |
-| `ready` | `locale` | The selected transcriber is ready. |
+| `ready` | `locale, device?` | The selected transcriber is ready. When listening, `device` is the name of the microphone in use. |
 | `started` | `at` | Unix epoch milliseconds at audio time zero. |
 | `level` | `rms` | Microphone level from 0 to 1, about five updates per second. |
 | `partial` | `text, start, end?` | Replaces the pending text. Word timings supply the start when available. The end is present only when the last text has a timing. |
@@ -194,5 +194,8 @@ step. Slide and step changes are recorded as visits. Badges are drawn in the age
 the session to notes. **Make these changes** sends the notes as `claudeAsk(…, 'voice-review')`; the
 turn uses whole-deck scope plus a full-size render of each noted slide, and reads Claude's last lines
 as one outcome per note (`Review.outcomes`). Pause stops the helper so the microphone is released,
-and resume starts a fresh one on the same clock.
+and resume starts a fresh one on the same clock. Choosing another microphone while listening
+(`voiceMicrophone`) does both in one serial step; while paused it only changes what Resume uses. The
+renderer keeps the chosen microphone's ID and name in `slidewright.voice.microphone`, and the
+review's state carries the name the helper reported in `ready`.
 

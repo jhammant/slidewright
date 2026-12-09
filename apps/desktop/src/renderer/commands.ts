@@ -192,6 +192,12 @@ export async function command(name: Command) {
       useEditor.setState({ selected: deck.patch.order })
       return
     case 'print': return command('exportPdf')
+    case 'package': return command('exportHtml')
+    case 'addWithClaude':
+      await finishEdits()
+      useEditor.setState({ sorter: false })
+      openAsk('Add to this slide…')
+      return
     case 'export': case 'exportPdf': case 'exportHtml': case 'exportPng': {
       await finishEdits()
       const options = await api.exportOptions(deck.id)

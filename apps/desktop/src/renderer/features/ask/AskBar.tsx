@@ -22,8 +22,8 @@ export function AskBar() {
   const box = useRef<HTMLDialogElement>(null)
   const key = action ? actionKeys[action] : undefined
   const block = !!element && activeDoc()?.element(element.ref)?.attrs['data-block'] !== undefined
-  // A new block is built on the current slide; a block change is scoped to the selected block.
-  const scope: Scope = key === 'block' && active ? { kind: 'slides', ids: [active] } :
+  // A new block or an addition goes on the current slide; a block change is scoped to the selected block.
+  const scope: Scope = (key === 'block' || key === 'add') && active ? { kind: 'slides', ids: [active] } :
     key === 'change-block' && element ? { kind: 'element', ref: element.ref } :
     choice === 'element' && element ? { kind: 'element', ref: element.ref } :
     choice === 'slide' && active ? { kind: 'slides', ids: [active] } : choice === 'slides' && selected.length ?

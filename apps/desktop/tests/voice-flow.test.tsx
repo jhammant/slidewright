@@ -6,10 +6,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { claudeFeature } from '../src/main/features/claude'
 import { VoiceReview } from '../src/main/features/voice/review'
+import { speechDevices } from '../src/main/features/voice/speech'
 import { DeckSession } from '../src/main/session'
 import { App } from '../src/renderer/App'
 import { command } from '../src/renderer/commands'
-import { receivePin } from '../src/renderer/features/voice/store'
+import { receivePin, useVoice } from '../src/renderer/features/voice/store'
 import { initial, useEditor } from '../src/renderer/store'
 import type { Events } from '../src/shared/ipc'
 import { copySample } from '../../../examples/copy-sample'
@@ -36,7 +37,12 @@ async function speechHelper() {
   await writeFile(path, `#!${process.execPath}
 const send = event => console.log(JSON.stringify(event))
 if (process.argv[2] === 'check') { send({ available: true }); process.exit(0) }
-send({ type: 'ready', locale: 'en-GB' })
+if (process.argv[2] === 'devices') {
+  send({ devices: [{ id: 'built-in', name: 'Built-in microphone' }, { id: 'desk', name: 'Desk microphone' }], default: 'built-in' })
+  process.exit(0)
+}
+const device = process.argv.indexOf('--device')
+send({ type: 'ready', locale: 'en-GB', device: device > 0 && process.argv[device + 1] === 'desk' ? 'Desk microphone' : 'Built-in microphone' })
 send({ type: 'started', at: Date.now() - 3000 })
 send({ type: 'level', rms: 0.4 })
 send({ type: 'partial', text: 'this heading' })
@@ -57,7 +63,7 @@ function connect() {
   Object.defineProperty(window, 'slidewright', { configurable: true, value: {
     ...feature.requests, ...voice.requests, state: async () => ({ deck: session.fullState(), recent: [] }),
     apply: session.apply.bind(session), undo: () => session.travel(false), redo: () => session.travel(true),
-    copyId: async (text: string) => { copied.push(text) }, voicePrivacy: vi.fn(),
+    copyId: async (text: string) => { copied.push(text) }, voicePrivacy: vi.fn(), voiceMicrophones: speechDevices,
     on(type: string, fn: (payload: unknown) => void) {
       const listener = (e: Event) => fn((e as CustomEvent).detail)
       bus.addEventListener(type, listener)
@@ -82,6 +88,7 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   cleanup()
+  localStorage.clear()
   useEditor.setState(initial)
   for (const voice of voices) await voice.close()
   await feature.close()
@@ -127,6 +134,27 @@ it('turns speech and a click into a note, makes the change through Proposed chan
   expect(await disk()).toBe(before)
 })
 
+it('says when the saved microphone is not connected and switches to another while listening', async () => {
+  // Arrange
+  localStorage.setItem('slidewright.voice.microphone', JSON.stringify({ id: 'gone', name: 'Old headset' }))
+  const panel = await startReview()
+  await panel.findByText(/this heading is too long/, {}, { timeout: 4000 })
+  const select = await panel.findByRole('combobox', { name: 'Microphone' }) as HTMLSelectElement
+  await panel.findByText('Old headset is not connected, using Built-in microphone.')
+  expect(select.value).toBe('')
+  expect([...select.options].map(o => o.text)).toEqual(['System default (Built-in microphone)', 'Built-in microphone', 'Desk microphone'])
+
+  // Act
+  fireEvent.change(select, { target: { value: 'desk' } })
+
+  // Assert
+  await waitFor(() => expect(useVoice.getState().state?.microphone).toBe('Desk microphone'), { timeout: 4000 })
+  expect(select.value).toBe('desk')
+  expect(panel.queryByText(/is not connected/)).toBeNull()
+  expect(JSON.parse(localStorage.getItem('slidewright.voice.microphone')!)).toEqual({ id: 'desk', name: 'Desk microphone' })
+  expect(panel.getByLabelText('Transcript').textContent).toContain('this heading is too long')
+})
+
 it('carries on in typed mode when speech is unavailable and copies the notes as Markdown', async () => {
   // Arrange
   vi.stubEnv('SLIDEWRIGHT_SPEECH', join(temp, 'missing'))
@@ -148,6 +176,7 @@ it('carries on in typed mode when speech is unavailable and copies the notes as 
   expect(copied[0]).toBe('## Slide 1 · A field guide to Slidewright (welcome)\n\n- [1] shorter please\n' +
     '  - [1] Heading “A field guide to Slidewright” · data-k="title"\n')
   expect(panel.queryByRole('button', { name: 'Pause' })).toBeNull()
+  expect(panel.queryByRole('combobox', { name: 'Microphone' })).toBeNull()
 })
 
 it('offers an unfinished review when the deck opens again, and Continue restores its notes and pins', async () => {

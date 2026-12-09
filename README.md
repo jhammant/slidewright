@@ -26,11 +26,13 @@ plain files that you, a text editor, git and Claude can all read and change.
   the timer; a second code lets the room follow the slides on their own devices. Local network
   only, and off until you switch it on.
 - **Several decks at once.** Each deck has its own window. Copy slides and elements between them.
-- **Import and export.** Import Markdown or PowerPoint as editable HTML. Import PDF pages as searchable slides and ask Claude to rebuild them as editable HTML. Export PowerPoint pictures with notes, PDF, PNG images, or one self-contained HTML file.
+- **Import and export.** Import Markdown or PowerPoint as editable HTML. Import PDF pages as searchable slides and ask Claude to rebuild them as editable HTML. Export PowerPoint pictures with notes, PDF, PNG images, or one self-contained HTML file (Package in the toolbar).
+- **Saving.** Every change is written to the deck's files as you make it; the status bar says Saved. Save (⌘S) keeps a named version you can go back to.
 - **Ask Claude.** Select a slide or an element and say what you want. Claude works on a copy,
   looks at a render of its own result, and shows you a before and after. Nothing changes until you
   accept, and accepting is one undo. It can also draft a first version from your description, offer three
   versions of a slide, review a deck, write speaker notes, draw a diagram and translate a deck.
+  Add in the toolbar asks Claude to put something new on the current slide: a chart, a quote, a picture.
 - **Interactive blocks and web pages.** Put a live thing on a slide (a calculator, a counter, a
   small simulation) that you operate during the talk without the slide moving on. Build one with
   Claude, edit its HTML, CSS and script yourself, or embed a page from a site you allow. Exports
@@ -79,9 +81,11 @@ pnpm slidewright info ./my-talk                    # slides, builds and notes at
 Slidewright uses Claude in one of two ways, chosen under **Settings → Claude**:
 
 - **Claude Code.** If the `claude` command is installed and signed in, Slidewright uses it. No key
-  is needed.
+  is needed, and nothing is charged on top of your Claude plan: requests count towards the plan's
+  usage. After each request the chat says so ("Included in your Claude plan: no charge") and shows
+  what the same request would have cost at API prices, for scale.
 - **An Anthropic API key**, stored encrypted on your Mac (the encryption key is held by the macOS
-  keychain).
+  keychain). Requests are charged to that key.
 
 Either way, Slidewright sends the slides you choose (their HTML and a rendered image) and anything
 you attach, and only to Anthropic. Claude's edits land in a working copy inside the deck's

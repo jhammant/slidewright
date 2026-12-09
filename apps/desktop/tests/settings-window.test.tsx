@@ -7,7 +7,10 @@ import type { ShellInfo } from '../src/shared/shell'
 
 const info: ShellInfo = { version: '1', platform: 'darwin', accent: '#4488aa', appearance: 'system', reopenDecks: true, newDeckFolder: '/Decks' }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 it('changes general preferences and embeds the connection form alongside the other tabs', async () => {
   const api = {
@@ -67,4 +70,32 @@ it('shows the workflow conflict in General and keeps the Finder switch off', asy
 
   expect((await screen.findByRole('alert')).textContent).toBe(message)
   expect(finder.checked).toBe(false)
+})
+
+it('saves the voice review microphone where speech is available and hides it where it is not', async () => {
+  // Arrange
+  const microphones = { devices: [{ id: 'built-in', name: 'Built-in microphone' }, { id: 'desk', name: 'Desk microphone' }], default: 'built-in' }
+  let available = true
+  const api = {
+    shellInfo: async () => info, finderService: async () => false,
+    voiceAvailability: async () => available ? { available: true as const } : { available: false as const, reason: 'needs-macos-26' as const },
+    voiceLocales: async () => ({ supported: ['en-GB'], installed: ['en-GB'], default: 'en-GB' }),
+    voiceMicrophones: async () => microphones, on: () => () => {}
+  } satisfies Partial<DesktopAPI>
+  Object.defineProperty(window, 'slidewright', { configurable: true, value: api })
+  render(<SettingsWindow />)
+  const select = await screen.findByLabelText('Voice review microphone') as HTMLSelectElement
+
+  // Act
+  fireEvent.change(select, { target: { value: 'desk' } })
+  cleanup()
+  available = false
+  render(<SettingsWindow />)
+  await screen.findByLabelText('Appearance')
+
+  // Assert
+  expect(JSON.parse(localStorage.getItem('slidewright.voice.microphone')!)).toEqual({ id: 'desk', name: 'Desk microphone' })
+  expect([...select.options].map(o => o.text)).toEqual(['System default (Built-in microphone)', 'Built-in microphone', 'Desk microphone'])
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(screen.queryByLabelText('Voice review microphone')).toBeNull()
 })

@@ -34,9 +34,9 @@ it('migrates path-only recents and keeps the twelve most recently opened decks',
 it('hides labels before commands and collapses zoom, insertion and export in order', () => {
   expect(toolbarLayout(1320)).toEqual({ labels: true, hidden: [], history: true })
   expect(toolbarLayout(1000)).toEqual({ labels: false, hidden: [], history: false })
-  expect(toolbarLayout(900).hidden).toEqual(['zoom'])
-  expect(toolbarLayout(800).hidden).toEqual(['zoom','text','image'])
-  expect(toolbarLayout(700).hidden).toEqual(['zoom','text','image','export'])
+  expect(toolbarLayout(900).hidden).toEqual(['zoom','package'])
+  expect(toolbarLayout(800).hidden).toEqual(['zoom','package','text','image','addWithClaude','saveVersion'])
+  expect(toolbarLayout(700).hidden).toEqual(['zoom','package','text','image','addWithClaude','saveVersion','export'])
 })
 it('builds conventional menus with actionable leaves and unique shortcuts', () => {
   const commands = catalog({ deck: null, active: null, selected: [] })

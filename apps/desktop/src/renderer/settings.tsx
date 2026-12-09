@@ -6,6 +6,7 @@ import { Settings as ConnectionForm } from './panels/claude/Settings'
 import { settingsTabs } from './registry'
 import { sendToAgent } from './agent'
 import { VoiceLanguage } from './features/voice/VoiceLanguage'
+import { VoiceMicrophone } from './features/voice/VoiceMicrophone'
 
 export function useShellInfo() {
   const [info, setInfo] = useState<ShellInfo>()
@@ -95,6 +96,7 @@ export function SettingsWindow() {
       <label><input type="checkbox" checked={info.reopenDecks} onChange={e => update(window.slidewright.reopenDecks(e.target.checked))} />Reopen decks from last time</label>
       {info.platform === 'darwin' && <FinderSetting />}
       <VoiceLanguage />
+      <VoiceMicrophone />
       <div className="folder-setting"><span>New deck folder</span><small>{info.newDeckFolder}</small>
         <button onClick={() => update(window.slidewright.chooseDeckFolder())}>Choose folder…</button></div>
     </> : tab === 'Claude' ? <ClaudeConnection /> : tab === 'Plug-ins' ? <Plugins /> : null}

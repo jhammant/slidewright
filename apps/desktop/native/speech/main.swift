@@ -30,6 +30,8 @@ func emit(_ object: [String: Any]) {
 struct Options {
     let audio: AVAudioFile?
     var locale: String?
+    /// The uniqueID of the microphone to listen with. `file` ignores it.
+    var device: String?
 
     init(command: String, arguments: ArraySlice<String>) throws {
         var args = arguments
@@ -42,8 +44,11 @@ struct Options {
         }
         while let option = args.popFirst() {
             guard let value = args.popFirst(), !value.isEmpty else { throw Failure("failed", "Missing option value.") }
-            guard option == "--locale" else { throw Failure("failed", "Unknown option.") }
-            locale = value
+            switch option {
+            case "--locale": locale = value
+            case "--device": device = value
+            default: throw Failure("failed", "Unknown option.")
+            }
         }
     }
 }
@@ -145,12 +150,14 @@ func transcribe(_ options: Options, controls: Controls) async throws {
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else {
             throw Failure("failed", "No compatible audio format.")
         }
-        mic = try Microphone(format: format)
+        mic = try Microphone(format: format, preferring: options.device)
         try await analyzer.prepareToAnalyze(in: format)
     } else {
         mic = nil
     }
-    emit(["type": "ready", "locale": locale.identifier(.bcp47)])
+    var ready: [String: Any] = ["type": "ready", "locale": locale.identifier(.bcp47)]
+    if let mic { ready["device"] = mic.name }
+    emit(ready)
     let results = Task {
         do {
             var lastFinalEnd = CMTime.zero
@@ -200,12 +207,20 @@ func transcribe(_ options: Options, controls: Controls) async throws {
     }
 }
 
+private let usage = "Expected check, locales, devices, listen or file."
+
 @main
 struct SpeechCLI {
     @MainActor static func main() async {
         let args = CommandLine.arguments.dropFirst()
         do {
-            guard let command = args.first else { throw Failure("failed", "Expected check, locales, listen or file.") }
+            guard let command = args.first else { throw Failure("failed", usage) }
+            if command == "devices" {
+                // Listing devices needs neither macOS 26 nor microphone permission.
+                emit(["devices": microphones().map { ["id": $0.uniqueID, "name": $0.localizedName] },
+                      "default": AVCaptureDevice.default(for: .audio)?.uniqueID ?? ""])
+                return
+            }
             if command == "check" {
                 if #available(macOS 26, *) {
                     if SpeechTranscriber.isAvailable { emit(["available": true]) }
@@ -232,7 +247,7 @@ struct SpeechCLI {
                 let controls = Controls(readStdin: command == "listen")
                 try await transcribe(Options(command: command, arguments: args.dropFirst()), controls: controls)
                 emit(["type": "stopped"])
-            default: throw Failure("failed", "Expected check, locales, listen or file.")
+            default: throw Failure("failed", usage)
             }
         } catch {
             let failure = error as? Failure ?? Failure("failed", error.localizedDescription)

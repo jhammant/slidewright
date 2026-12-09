@@ -1,0 +1,2 @@
+# Add something to a slide.
+Add what the request describes to the scoped slide, and change nothing else on it unless the new thing cannot fit without moving or resizing what is there. Match the slide's existing style: its theme classes, CSS variables, type sizes and alignment. Give every new element a data-k. Keep the slide inside its design size with nothing overlapping. {{detail}}

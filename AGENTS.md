@@ -39,3 +39,11 @@ apps/desktop              Electron + React editor (built on core and runtime)
 
 List files changed, decisions and assumptions, the exact test commands you ran with pass/fail
 counts, and anything you could not verify.
+
+## End-to-end tests run quietly
+
+`apps/desktop/playwright.config.ts` sets `SLIDEWRIGHT_TEST_QUIET=1`, so every Electron window a test opens is
+invisible, lets clicks through and never becomes the active app (`src/main/quiet.ts`; focus is tracked inside
+the app). Keep it that way: tests run beside someone's work. To watch a test, run it with
+`SLIDEWRIGHT_TEST_SHOW=1`. A script that launches the app outside Playwright must set
+`SLIDEWRIGHT_TEST_QUIET=1` itself. Full screen is a no-op in quiet mode.

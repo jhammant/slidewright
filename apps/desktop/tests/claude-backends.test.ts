@@ -10,7 +10,7 @@ import type { RunRequest } from '../src/main/features/claude/backend'
 import { ClaudeCodeBackend, cliArgs, discoverCli, StreamParser } from '../src/main/features/claude/cli'
 import { executeTool } from '../src/main/features/claude/editor-tool'
 import { quote, terminalCommand } from '../src/main/features/claude/handoff'
-import type { ClaudeEvent } from '../src/shared/claude'
+import { costLine, type ClaudeEvent } from '../src/shared/claude'
 
 const fixture = resolve('src/main/features/claude/__fixtures__/claude-code-stream.sample.jsonl')
 const guard = resolve('src/main/features/claude/guard.cjs')
@@ -38,8 +38,24 @@ it('parses the complete recorded stream once, including tools, accounting, sessi
   expect(events.flatMap(e => e.type === 'text' ? [e.text] : []).join('')).toContain(parser.result)
   expect(events).toContainEqual({ type: 'activity', text: 'Editing slides.html' })
   expect(events.filter(e => e.type === 'activity' && e.text === 'Editing slides.html')).toHaveLength(1)
-  expect(events).toContainEqual({ type: 'cost', usd: 0.00133702 })
+  expect(events).toContainEqual({ type: 'cost', usd: 0.00133702, billing: 'plan' })
   expect(events).toContainEqual({ type: 'usage', input: 6, output: 624 })
+})
+
+it('says who pays: the Claude plan when Claude Code used no key, the key otherwise', () => {
+  const cost = (init: object) => {
+    const seen: ClaudeEvent[] = []
+    const parser = new StreamParser(event => seen.push(event))
+    parser.line(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's', ...init }))
+    parser.line(JSON.stringify({ type: 'result', result: 'ok', total_cost_usd: 0.1359 }))
+    return seen.find(event => event.type === 'cost')
+  }
+  expect(cost({ apiKeySource: 'none' })).toEqual({ type: 'cost', usd: 0.1359, billing: 'plan' })
+  expect(cost({ apiKeySource: 'ANTHROPIC_API_KEY' })).toEqual({ type: 'cost', usd: 0.1359, billing: 'key' })
+  expect(cost({})).toEqual({ type: 'cost', usd: 0.1359, billing: 'unknown' })
+  expect(costLine(0.1359, 'plan')).toBe('Included in your Claude plan: no charge. ($0.14 at API prices.)')
+  expect(costLine(0.1359, 'key')).toBe('$0.14, charged to your API key.')
+  expect(costLine(0.0013, 'unknown')).toBe('About $0.0013 at API prices.')
 })
 
 it('skips malformed JSON, new events and incomplete records', () => {

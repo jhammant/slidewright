@@ -2,7 +2,7 @@ import { cutDuration, type Scope } from '../../../shared/claude'
 
 export const actions = {
   element: ['Tighten', 'Make it a headline', 'Rewrite for executives', 'Show me three options', 'Draw this'],
-  slides: ['Rebuild this slide as editable', 'Simplify', 'Fix the layout', 'Add steps', 'Write speaker notes', 'Show me three options', 'Draw this', 'Improve layout'],
+  slides: ['Add to this slide…', 'Rebuild this slide as editable', 'Simplify', 'Fix the layout', 'Add steps', 'Write speaker notes', 'Show me three options', 'Draw this', 'Improve layout'],
   deck: ['Make a shorter cut…', 'Review the deck', 'Make it consistent', 'Cut to N minutes', 'Write all speaker notes', 'Likely questions', 'Translate as a separate copy', 'Tighten every slide']
 }
 export const actionKeys: Record<string, string> = {
@@ -12,13 +12,13 @@ export const actionKeys: Record<string, string> = {
   'Translate as a separate copy': 'translate', 'Cut to N minutes': 'cut', Tighten: 'tighten',
   'Tighten every slide': 'tighten', 'Make it a headline': 'headline', 'Rewrite for executives': 'executives',
   Simplify: 'simplify', 'Fix the layout': 'layout', 'Improve layout': 'layout', 'Add steps': 'steps',
-  'Make it consistent': 'consistent', 'Interactive block…': 'block', 'Change this block…': 'change-block'
+  'Make it consistent': 'consistent', 'Interactive block…': 'block', 'Change this block…': 'change-block', 'Add to this slide…': 'add'
 }
 /** Actions that need the user's words before they can run. */
-export const needsDetail = ['translate', 'cut', 'shorter', 'draw', 'block', 'change-block']
+export const needsDetail = ['translate', 'cut', 'shorter', 'draw', 'block', 'change-block', 'add']
 export const detailLabels: Record<string, string> = { shorter: 'Target duration in minutes', draw: 'Describe the diagram or paste data rows', cut: 'Target duration in minutes',
   translate: 'Target language', block: 'What should it do? For example: a slider for team size that shows the yearly cost',
-  'change-block': 'What should change?', notes: 'Speaking time or style (optional)', review: 'Talk duration or review focus (optional)' }
+  'change-block': 'What should change?', add: 'What should Claude add? For example: a chart of these three numbers, or a quote on the right', notes: 'Speaking time or style (optional)', review: 'Talk duration or review focus (optional)' }
 export function identifyAction(request: string) {
   const name = Object.keys(actionKeys).find(label => label.toLowerCase() === request.trim().toLowerCase())
   if (name) return actionKeys[name]

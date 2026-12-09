@@ -64,6 +64,17 @@ why:
 - no sound reaches Slidewright from the microphone;
 - the speech language model could not be installed.
 
+## Choose the microphone
+
+Voice review listens with the Mac's system default microphone unless you choose another. While a
+review is listening or paused, the **Microphone** list in the review shows the one in use. Choose
+another and the review switches to it at once. What you have already said is kept. While paused,
+the new microphone is used when you choose **Resume**. The list is read again each time you open
+it, so a microphone plugged in during the review appears.
+
+**Settings → General → Voice review microphone** sets the same choice before a review starts. If
+the microphone you chose is not connected, the review uses the system default and says so.
+
 ## Language and limits
 
 Choose the language in **Settings → General → Voice review language**. The setting is hidden when

@@ -16,6 +16,7 @@ const target = where.extend({ ref: ref.optional(), tag: z.string().max(40).optio
   point: z.strictObject({ x: z.number(), y: z.number() }) })
 const pin = target.extend({ n: z.int().positive(), at })
 const word = z.strictObject({ text: z.string(), start: at, end: at })
+const deviceId = z.string().min(1).max(500)
 const draft = z.strictObject({
   origin: z.number(), nextPin: z.int().positive(), visits: z.array(where.extend({ at })), pins: z.array(pin),
   utterances: z.array(word.extend({ words: z.array(word), typed: z.boolean().optional() })),
@@ -39,6 +40,7 @@ export class VoiceReview {
   private loaded = false
   private helper?: ReturnType<typeof startListening>
   private locale?: string
+  private microphone?: string
   private timer?: ReturnType<typeof setTimeout>
   private writes: Promise<void> = Promise.resolve()
   private queue: Promise<unknown> = Promise.resolve()
@@ -91,11 +93,11 @@ export class VoiceReview {
   }
   private release() { if (owner === this) owner = undefined }
   private async listen() {
-    this.set({ phase: 'starting', problem: undefined, progress: undefined })
+    this.set({ phase: 'starting', problem: undefined, progress: undefined, microphone: undefined })
     const available = await speechAvailability()
     if (!available.available) { this.set({ phase: 'listening', problem: available.reason }); return }
     let offset: number | undefined
-    const helper = startListening({ locale: this.locale, onEvent: event => {
+    const helper = startListening({ locale: this.locale, device: this.microphone, onEvent: event => {
       if (this.helper === helper) offset = this.receive(event, offset)
     } })
     this.helper = helper
@@ -103,6 +105,7 @@ export class VoiceReview {
   private receive(event: SpeechEvent, offset: number | undefined) {
     const s = this.state!.session
     if (event.type === 'preparing') this.set({ progress: event.progress })
+    else if (event.type === 'ready') this.set({ microphone: event.device })
     else if (event.type === 'started') {
       offset = (event.at - s.origin) / 1000
       if (this.state!.phase === 'starting') this.set({ phase: 'listening', progress: undefined })
@@ -143,13 +146,15 @@ export class VoiceReview {
   }
 
   readonly requests = {
-    voiceStart: (position: Where, locale?: string) => this.serial(async () => {
+    voiceStart: (position: Where, locale?: string, microphone?: string) => this.serial(async () => {
       const visit = where.parse(position)
+      const device = deviceId.optional().parse(microphone)
       await this.load()
       if (this.capturing()) return
       this.claim()
       try {
         this.locale = locale ? Intl.getCanonicalLocales(locale)[0] : undefined
+        this.microphone = device
         this.state ??= { session: newSession(Date.now()), phase: 'starting' }
         this.state.phase = 'starting'
         this.change({ ...this.state.session, visits: [...this.state.session.visits, { ...visit, at: this.now() }] })
@@ -166,6 +171,13 @@ export class VoiceReview {
     }),
     voiceResume: () => this.serial(async () => {
       if (this.state?.phase === 'paused' && owner === this) await this.listen()
+    }),
+    voiceMicrophone: (id: string | null) => this.serial(async () => {
+      this.microphone = deviceId.nullable().parse(id) ?? undefined
+      if (!this.capturing() || this.state!.phase === 'paused') return
+      // Like pause then resume: the old helper drains its finals, and the new one shares the review's clock.
+      await this.silence()
+      if (this.capturing()) await this.listen()
     }),
     voiceStop: () => this.serial(() => this.finish()),
     voiceType: async (words: string, startedAt?: number) => {
@@ -214,5 +226,5 @@ export class VoiceReview {
       await rm(join(this.profile, this.file()), { force: true })
       this.publish()
     })
-  } satisfies Omit<VoiceRequests, 'voiceAvailability' | 'voiceLocales' | 'voicePrivacy'>
+  } satisfies Omit<VoiceRequests, 'voiceAvailability' | 'voiceLocales' | 'voiceMicrophones' | 'voicePrivacy'>
 }

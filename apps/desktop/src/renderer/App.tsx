@@ -35,7 +35,7 @@ function Inspector() {
 
 export function App() {
   const [shell] = useShellInfo()
-  const { deck, route, active, sorter, notice, importReport, importProgress, exportSheet, historySheet, inspector, find, step, tab } = useEditor()
+  const { deck, route, active, sorter, notice, importReport, importProgress, exportSheet, historySheet, inspector, find, step, tab, editing, fieldDirty } = useEditor()
   const { bar, options, showFindings, busy: working } = useChat()
   const slide = deck && currentSlide(deck, active)
   const cut = deck?.manifest.routes?.find(r => r.id === route)
@@ -147,6 +147,7 @@ export function App() {
         <span>Step {step} of {slide.stepCount}</span>
         <button aria-label="Next step" disabled={step >= slide.stepCount} onClick={() => useEditor.setState({ allSteps: false, step: step + 1 })}><ChevronRight size={13} /></button>
       </div>}
+      <span className="saved-status" role="status" title="Slidewright saves every change to the deck's files as you make it. Save (⌘S) keeps a version you can go back to.">{editing || fieldDirty ? 'Editing…' : 'Saved'}</span>
       <button className="issues-status" aria-label="Lint issues" title="Lint issues" onClick={() => perform(command('issues'))}><ListChecks size={14} /> {deck.issues.length}</button>
       {sorter && slide && <button onClick={() => { choose(slide.id); useEditor.setState({ sorter: false }) }}>Edit slide</button>}</footer>
     <Popups />

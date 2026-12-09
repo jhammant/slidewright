@@ -3,6 +3,7 @@ import type { ElementRef } from '@slidewright/core'
 import { actionUnavailable, type NoteOutcome } from '../../../shared/claude'
 import type { FromAgent, ToAgent } from '../../../shared/agent-protocol'
 import type { VoiceEvent, VoiceState } from '../../../shared/voice'
+import { saveUiValue } from '../../../shared/ui-storage'
 import { buildNotes, notesMarkdown, sessionPins, type Pin, type VoiceNote } from '../../../shared/voice-review'
 import { sendToAgent } from '../../agent'
 import { finishEdits } from '../../drafts'
@@ -10,6 +11,23 @@ import { append, resetChat, useChat } from '../../panels/claude/chat'
 import { choose, useEditor } from '../../store'
 
 export const localeKey = 'slidewright.voice.locale'
+const microphoneKey = 'slidewright.voice.microphone'
+
+/** A microphone by device id. Its name is kept so the panel can say when it is not connected. */
+export interface Microphone { id: string; name: string }
+
+/** The chosen microphone, or undefined for the system default. */
+export function savedMicrophone(): Microphone | undefined {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(microphoneKey) ?? 'null')
+    if (value && typeof value === 'object' && 'id' in value && 'name' in value &&
+        typeof value.id === 'string' && value.id && typeof value.name === 'string') return { id: value.id, name: value.name }
+  } catch { /* an unreadable choice means the system default */ }
+  return undefined
+}
+export function saveMicrophone(choice: Microphone | null) {
+  saveUiValue(microphoneKey, choice && JSON.stringify(choice))
+}
 
 interface VoiceStore {
   deck: string
@@ -75,16 +93,24 @@ export async function startVoice() {
   await finishEdits()
   useEditor.setState({ tab: 'claude', inspector: true, sorter: false, element: null })
   useVoice.setState({ since: undefined, outcomes: [] })
-  await api().voiceStart(where(), localStorage.getItem(localeKey) ?? undefined)
+  await api().voiceStart(where(), localStorage.getItem(localeKey) ?? undefined, savedMicrophone()?.id)
 }
 
 export function toggleVoice() {
+  // With the chat in front of an open review, the button first brings the review back.
+  if (reviewOpen(useVoice.getState().state) && useChat.getState().voiceAside) { useChat.setState({ voiceAside: false }); return }
+  useChat.setState({ voiceAside: false })
   return capturing(useVoice.getState().state) ? api().voiceStop() : startVoice()
 }
 
 export const voiceActions = {
   pause: () => run(() => api().voicePause()),
   resume: () => run(() => api().voiceResume()),
+  /** Saves the choice and switches the review to it at once. */
+  microphone(choice: Microphone | null) {
+    saveMicrophone(choice)
+    run(() => api().voiceMicrophone(choice?.id ?? null))
+  },
   done: () => run(() => api().voiceStop()),
   keepTalking: () => run(startVoice),
   continueDraft: () => run(() => api().voiceContinue()),

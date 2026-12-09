@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, nativeTheme, systemPreferences, dialog, ipcMain, protocol, session as electronSession, shell } from 'electron'
+import { quietWindows } from './quiet'
 import { readFile, realpath } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +8,7 @@ import type { Events, Requests } from '../shared/ipc'
 import type { RecentDeck } from '../shared/shell'
 import { catalog } from '../shared/commands'
 import { shareUiStorage } from './ui-storage'
-import { speechAvailability, speechLocales } from './features/voice/speech'
+import { speechAvailability, speechDevices, speechLocales } from './features/voice/speech'
 import { quitDocuments } from './close'
 import { DocumentWindow } from './document-window'
 import { WindowRegistry } from './window-registry'
@@ -265,6 +266,7 @@ function shellRequests(window: BrowserWindow) {
     },
     voiceAvailability: speechAvailability,
     voiceLocales: speechLocales,
+    voiceMicrophones: speechDevices,
     voicePrivacy: async kind => { await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?' +
       (kind === 'speech' ? 'Privacy_SpeechRecognition' : 'Privacy_Microphone')) },
     shellInfo: async () => prefs.info(),
@@ -299,7 +301,7 @@ function registerRequests(doc: DocumentWindow) {
     const owner = documents.get(event.sender.id)
     const window = owner?.editor ?? (settingsWindow?.webContents === event.sender ? settingsWindow : undefined)
     // Focused fields may still submit their final edits. New jobs must not start during that flush.
-    if (owner?.closing && ['voiceStart', 'voiceResume', 'present', 'runExport', 'importDeck', 'newDeck', 'sample', 'open'].includes(name))
+    if (owner?.closing && ['voiceStart', 'voiceResume', 'voiceMicrophone', 'present', 'runExport', 'importDeck', 'newDeck', 'sample', 'open'].includes(name))
       throw new Error('The document window is closing')
     const documentHandlers: Partial<Requests> | undefined = owner?.requests
     const handler = documentHandlers?.[name] ?? (window && (shellRequests(window) as Partial<Requests>)[name])
@@ -407,6 +409,7 @@ app.on('second-instance', (_event, argv, cwd, data) => {
 })
 
 if (primary) void app.whenReady().then(async () => {
+  quietWindows()
   prefs = preferences()
   await prefs.load()
   embeds = new EmbedPermissions(app.getPath('userData'))

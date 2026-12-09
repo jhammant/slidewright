@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline'
 import { promisify } from 'node:util'
 import { atomicWrite } from '../../files'
 import type { ClaudeBackend, Emit, RunRequest, RunResult } from './backend'
+import type { Billing } from '../../../shared/claude'
 import { quote } from './handoff'
 
 const exec = promisify(execFile)
@@ -66,6 +67,8 @@ export class StreamParser {
   error?: string
   private blocks = new Map<number, { name: string; json: string }>()
   private streamed = false
+  /** Claude Code says which key it used: 'none' means the signed-in Claude plan. */
+  private billing: Billing = 'unknown'
   private toolIds = new Set<string>()
   constructor(private emit: Emit) {}
 
@@ -74,6 +77,7 @@ export class StreamParser {
     try { m = JSON.parse(raw) } catch { return }
     if (!m || typeof m !== 'object') return
     if ((m.type === 'result' || (m.type === 'system' && m.subtype === 'init')) && typeof m.session_id === 'string') this.sessionId = m.session_id
+    if (m.type === 'system' && m.subtype === 'init' && typeof m.apiKeySource === 'string') this.billing = m.apiKeySource === 'none' ? 'plan' : 'key'
     const e = m.event
     if (m.type === 'stream_event' && e) {
       if (e.type === 'message_start') { this.streamed = false; this.blocks.clear() }
@@ -102,7 +106,7 @@ export class StreamParser {
     if (m.type !== 'result') return
     this.result = typeof m.result === 'string' ? m.result : ''
     if (m.is_error) this.error = this.result || 'Claude Code reported an error.'
-    if (typeof m.total_cost_usd === 'number') this.emit({ type: 'cost', usd: m.total_cost_usd })
+    if (typeof m.total_cost_usd === 'number') this.emit({ type: 'cost', usd: m.total_cost_usd, billing: this.billing })
     if (m.usage) this.emit({ type: 'usage', input: m.usage.input_tokens ?? 0, output: m.usage.output_tokens ?? 0 })
   }
 

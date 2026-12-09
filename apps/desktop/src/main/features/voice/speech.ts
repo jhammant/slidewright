@@ -17,7 +17,8 @@ const code = z.enum(['unsupported-os', 'unsupported-locale', 'model-unavailable'
 
 const eventSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('preparing'), progress: fraction }),
-  z.strictObject({ type: z.literal('ready'), locale: localeTag }),
+  /** `device` names the microphone in use: the one asked for, or the system default when it is not connected. */
+  z.strictObject({ type: z.literal('ready'), locale: localeTag, device: z.string().optional() }),
   z.strictObject({ type: z.literal('started'), at: z.int().nonnegative() }),
   z.strictObject({ type: z.literal('level'), rms: fraction }),
   z.strictObject({ type: z.literal('partial'), ...timing, end: timing.end.optional() })
@@ -51,6 +52,8 @@ const availability = z.discriminatedUnion('available', [
   z.strictObject({ available: z.literal(false), reason: z.enum(['needs-macos-26', 'unsupported-device']) })
 ])
 const locales = z.strictObject({ supported: z.array(localeTag), installed: z.array(localeTag), default: localeTag })
+/** Audio inputs by AVCaptureDevice uniqueID, and the uniqueID of the system default (empty when there is none). */
+const devices = z.strictObject({ devices: z.array(z.strictObject({ id: z.string().min(1), name: z.string() })), default: z.string() })
 const exec = promisify(execFile)
 
 async function query<T>(command: string, schema: z.ZodType<T>): Promise<T | { available: false; reason: 'missing' | 'failed' }> {
@@ -64,13 +67,17 @@ async function query<T>(command: string, schema: z.ZodType<T>): Promise<T | { av
 
 export const speechAvailability = () => query('check', availability)
 export const speechLocales = () => query('locales', locales)
+export const speechDevices = () => query('devices', devices)
 
-export function startListening({ locale, onEvent }: {
+/** Listens with `device`, a uniqueID from speechDevices, or the system default when it is absent or not connected. */
+export function startListening({ locale, device, onEvent }: {
   locale?: string
+  device?: string
   onEvent: (event: SpeechEvent) => void
 }) {
   const args = ['listen']
   if (locale !== undefined) args.push('--locale', locale)
+  if (device !== undefined) args.push('--device', device)
   const child = spawn(speechBinary(), args, { stdio: ['pipe', 'pipe', 'inherit'] })
   const lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
   let terminal = false

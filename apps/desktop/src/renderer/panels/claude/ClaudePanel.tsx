@@ -18,7 +18,7 @@ import { reviewOpen, useVoice } from '../../features/voice/store'
 
 export function ClaudePanel() {
   const { deck, element, selected } = useEditor()
-  const { lines, review, request, busy, open, options, bar, terminal } = useChat()
+  const { lines, review, request, busy, open, options, bar, terminal, voiceAside } = useChat()
   const field = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const scope = selectedScope()
@@ -36,7 +36,7 @@ export function ClaudePanel() {
   }, [])
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight }, [lines])
   if (!deck) return null
-  if (voice) return <VoicePanel />
+  if (voice && !voiceAside) return <VoicePanel />
   if (deck.dialect?.copy === false) return <><VoiceDraft /><p className="panel-hint">Claude edits and translation require a dialect that can make a working copy.</p></>
   return <div className="claude-panel">
     <div className="claude-bar"><select aria-label="Claude scope" value={scope.kind}
@@ -45,6 +45,8 @@ export function ClaudePanel() {
       <option value="element" disabled={!element}>This element</option></select>
       <button className="icon-button" aria-label="Claude settings" onClick={() => perform(window.slidewright.settings('Claude'))}><Settings2 /></button></div>
     <VoiceDraft />
+    {voice && <aside className="voice-draft" aria-label="Voice review open"><p>A voice review is open.</p>
+      <div className="claude-buttons"><button onClick={() => useChat.setState({ voiceAside: false })}>Back to voice review</button></div></aside>}
     <DataNotice />
     <div className="claude-actions">{suggestions(scope, element?.image, routesAvailable(deck)).map(label => <button key={label} title={actionUnavailable(deck, scope, actionKeys[label])} disabled={busy || !!actionUnavailable(deck, scope, actionKeys[label])} onClick={() => detailLabels[actionKeys[label]!] && !['notes','review'].includes(actionKeys[label]!) ?
       useChat.setState({ bar: true, action: label }) : void ask(label)}>{label}</button>)}</div>

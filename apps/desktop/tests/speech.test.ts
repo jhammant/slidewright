@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { parseSpeechEvent, speechAvailability, speechBinary, speechLocales, startListening, type SpeechEvent } from '../src/main/features/voice/speech'
+import { parseSpeechEvent, speechAvailability, speechBinary, speechDevices, speechLocales, startListening, type SpeechEvent } from '../src/main/features/voice/speech'
 
 const exec = promisify(execFile)
 const catalog = { supported: ['en-GB', 'en-US'], installed: ['en-GB'], default: 'en-GB' }
+const microphones = { devices: [{ id: 'BuiltInMicrophoneDevice', name: 'Built-in microphone' }, { id: 'usb-0x1234', name: 'Desk microphone' }], default: 'BuiltInMicrophoneDevice' }
 let dir: string
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'sw-speech-')) })
 afterEach(async () => {
@@ -57,6 +58,7 @@ describe('speech event protocol', () => {
     words: [{ text: 'Hello', start: 1, end: 1.4 }, { text: 'world', start: 1.5, end: 2 }] }
   it('accepts every event and its typed payload', () => {
     const events = [final, { type: 'preparing', progress: 0 }, { type: 'ready', locale: 'en-GB' },
+      { type: 'ready', locale: 'en-GB', device: 'Desk microphone' },
       { type: 'started', at: 1765272000123 }, { type: 'level', rms: 1 },
       { type: 'partial', text: 'Hello', start: 1, end: 1.5 }, { type: 'paused' }, { type: 'resumed' },
       { type: 'stopped' }, { type: 'error', code: 'speech-denied', message: 'Access denied.' }]
@@ -66,7 +68,7 @@ describe('speech event protocol', () => {
   it('rejects malformed JSON, invalid numbers, unknown fields, codes and nested word shapes', () => {
     const malformed = ['', 'null', '[]', '{"type":"level","rms":1e999}', ...[
       { type: 'unknown' }, { type: 'paused', extra: 1 }, { type: 'preparing', progress: 1.1 },
-      { type: 'ready', locale: 'en_GB' }, { type: 'started', at: 1.2 }, { type: 'level', rms: -1 },
+      { type: 'ready', locale: 'en_GB' }, { type: 'ready', locale: 'en-GB', device: 5 }, { type: 'started', at: 1.2 }, { type: 'level', rms: -1 },
       { type: 'partial', text: 'word', start: 2, end: 1 }, { type: 'partial', text: 42, start: 0, end: 1 }, { ...final, end: 0 }, { ...final, words: {} },
       { ...final, words: [null] }, { ...final, words: [{ text: 'x', start: 2, end: 1 }] },
       { ...final, words: [...final.words].reverse() }, { type: 'error', code: 'unknown', message: 'x' }
@@ -87,6 +89,43 @@ describe('speech child process', () => {
     vi.stubEnv('SLIDEWRIGHT_SPEECH', join(dir, 'missing'))
     expect(await speechAvailability()).toEqual({ available: false, reason: 'missing' })
     expect(await speechLocales()).toEqual({ available: false, reason: 'missing' })
+  })
+
+  it('reads the microphones and rejects a list that does not match the protocol', async () => {
+    // Arrange
+    await helper(`if (process.argv[2] !== 'devices') process.exit(2); send(${JSON.stringify(microphones)})`)
+
+    // Act
+    const read = await speechDevices()
+
+    // Assert
+    expect(read).toEqual(microphones)
+    for (const junk of [{ ...microphones, extra: 1 }, { devices: microphones.devices }, { devices: [{ id: '', name: 'x' }], default: '' },
+      { devices: [{ id: 'a', name: 'x', kind: 'usb' }], default: 'a' }, { devices: [{ id: 'a' }], default: 'a' }]) {
+      await helper(`send(${JSON.stringify(junk)})`)
+      expect(await speechDevices()).toEqual({ available: false, reason: 'failed' })
+    }
+    vi.stubEnv('SLIDEWRIGHT_SPEECH', join(dir, 'missing'))
+    expect(await speechDevices()).toEqual({ available: false, reason: 'missing' })
+  })
+
+  it('passes the chosen microphone and reports the one in use', async () => {
+    // Arrange
+    await helper(`
+      const args = process.argv.slice(2)
+      send({ type: 'ready', locale: 'en-GB', device: args[0] === 'listen' && args[1] === '--device' ? 'Desk microphone ' + args[2] : 'wrong' })
+      require('node:readline').createInterface({input: process.stdin}).on('line', line => {
+        if (line === 'stop') { send({ type: 'stopped' }); process.exit(0) }
+      })
+    `)
+    const events: SpeechEvent[] = []
+
+    // Act
+    const session = startListening({ device: 'usb-0x1234', onEvent: event => events.push(event) })
+    try { await vi.waitFor(() => expect(events).toHaveLength(1)) } finally { await session.stop() }
+
+    // Assert
+    expect(events).toEqual([{ type: 'ready', locale: 'en-GB', device: 'Desk microphone usb-0x1234' }, { type: 'stopped' }])
   })
 
   it('reassembles UTF-8 across chunks and drains finals after the last stdin command', async () => {

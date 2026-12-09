@@ -58,6 +58,14 @@ final class Controls {
     }
 }
 
+/// Every audio input macOS offers: built-in, USB, Bluetooth, virtual and Continuity microphones.
+func microphones() -> [AVCaptureDevice] {
+    let types: [AVCaptureDevice.DeviceType]
+    if #available(macOS 14, *) { types = [.microphone, .external] }
+    else { types = [.builtInMicrophone, .externalUnknown] }
+    return AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .audio, position: .unspecified).devices
+}
+
 @available(macOS 26, *)
 // Capture callbacks and changes to the input timeline are serialized on queue.
 // The main actor owns the session lifecycle.
@@ -73,13 +81,20 @@ final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, 
     private var nextLevel = 0.0
     private var nextSample = CMTime.zero
     private var observer: NSObjectProtocol?
+    /// The localized name of the microphone in use.
+    let name: String
 
-    init(format: AVAudioFormat) throws {
+    /// Listens with the microphone whose uniqueID is `id` when it is connected, otherwise the system default.
+    init(format: AVAudioFormat, preferring id: String?) throws {
         self.format = format
         (stream, input) = AsyncThrowingStream.makeStream(bufferingPolicy: .bufferingOldest(256))
+        let chosen = id.flatMap { AVCaptureDevice(uniqueID: $0) }.flatMap { $0.isConnected && $0.hasMediaType(.audio) ? $0 : nil }
+        guard let device = chosen ?? AVCaptureDevice.default(for: .audio) else {
+            throw Failure("no-input", "No microphone is available.")
+        }
+        name = device.localizedName
         super.init()
-        guard let device = AVCaptureDevice.default(for: .audio),
-              let deviceInput = try? AVCaptureDeviceInput(device: device),
+        guard let deviceInput = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(deviceInput) else { throw Failure("no-input", "No microphone is available.") }
         session.addInput(deviceInput)
         let output = AVCaptureAudioDataOutput()

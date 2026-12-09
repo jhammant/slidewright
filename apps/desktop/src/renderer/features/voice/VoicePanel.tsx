@@ -7,6 +7,7 @@ import { Review } from '../../panels/claude/Review'
 import { registry } from '../../registry'
 import { useEditor } from '../../store'
 import { capturing, currentNotes, makeChanges, useVoice, voiceActions } from './store'
+import { MicrophoneSelect } from './VoiceMicrophone'
 import './voice.css'
 
 const problems: Record<SpeechProblem, string> = {
@@ -79,6 +80,8 @@ function Listening() {
   const phase = state!.phase
   const groups = notesBySlide(currentNotes(state), deck)
   const typed = !!state!.problem
+  // Another microphone is the remedy when no sound arrives, so the choice stays for that problem.
+  const choosable = !typed || state!.problem === 'no-input'
   return <>
     {phase === 'starting' ? <p role="status">{state!.progress !== undefined ? <>Getting the language model ready… <progress value={state!.progress} max={1} /></> : 'Starting the microphone…'}</p> :
       <div className="voice-status">
@@ -86,6 +89,7 @@ function Listening() {
         <span>{phase === 'paused' ? 'Paused. The microphone is off. Clicks still pin.' : typed ? 'Typing notes. Click the slide to pin things.' : 'Listening. Click the slide to pin what you mean.'}</span>
         <Elapsed since={since} />
       </div>}
+    {choosable && <div className="voice-microphone"><MicrophoneSelect label="Microphone" inUse={state!.microphone} onChoose={voiceActions.microphone} /></div>}
     <div className="voice-transcript" aria-live="polite" aria-label="Transcript">
       {groups.map(({ slide, notes }) => <section key={slide}><h3>{slideHeading(slide, deck)}</h3>{notes.map(note => <Spoken key={note.id} note={note} />)}</section>)}
       {partial && <p className="voice-partial">{partial}</p>}

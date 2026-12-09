@@ -4,11 +4,20 @@ import { noRoutes, routesAvailable } from './routes'
 export const models = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'] as const
 export interface Preferences { backend: 'auto' | 'claude-code' | 'api-key'; cliPath: string; model: string }
 export interface ClaudeSettings extends Preferences { hasKey: boolean; detected: string; version: string }
+/** Who pays for a Claude Code request: the user's Claude plan, an API key, or not reported. */
+export type Billing = 'plan' | 'key' | 'unknown'
+/** One line saying what a request cost. On a plan nothing is charged: the dollar figure is only its size at API prices. */
+export function costLine(usd: number, billing: Billing) {
+  const price = '$' + (usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2))
+  if (billing === 'plan') return 'Included in your Claude plan: no charge. (' + price + ' at API prices.)'
+  if (billing === 'key') return price + ', charged to your API key.'
+  return 'About ' + price + ' at API prices.'
+}
 export type Scope = { kind: 'deck' } | { kind: 'slides'; ids: string[] } | { kind: 'element'; ref: ElementRef }
 export interface SlideView { active: string | null; step: number; allSteps: boolean }
 export type ClaudeEvent = { type: 'copySaved'; version: string; path: string }
   | { type: 'activity' | 'text' | 'error'; text: string }
-  | { type: 'usage'; input: number; output: number } | { type: 'cost'; usd: number } | { type: 'done' } | { type: 'option'; option: Option } | { type: 'built'; slide: BuiltSlide }
+  | { type: 'usage'; input: number; output: number } | { type: 'cost'; usd: number; billing: Billing } | { type: 'done' } | { type: 'option'; option: Option } | { type: 'built'; slide: BuiltSlide }
 export interface Part {
   key: string
   title: string
@@ -76,6 +85,7 @@ export function actionUnavailable(deck: import('./ipc').DeckState | null, scope:
   if ((action === 'block' || action === 'change-block') && caps?.id !== 'slidewright') return 'Interactive blocks require a Slidewright deck.'
   if (action === 'block' && (scope.kind !== 'slides' || scope.ids.length !== 1)) return 'Choose one slide for the block.'
   if (action === 'change-block' && scope.kind !== 'element') return 'Select the block to change.'
+  if (action === 'add' && (scope.kind === 'deck' || (scope.kind === 'slides' && scope.ids.length !== 1))) return 'Choose one slide to add to.'
   if (!caps) return
   if (!caps.copy) return 'This dialect cannot make a Claude working copy.'
   if (action === 'notes' && !caps.writeNotes) return 'Speaker notes are read-only for this dialect.'

@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Columns2, ZoomIn, SquarePlus, Type, Image, Play, ChevronDown, Share, Ellipsis, SlidersHorizontal,
-  Layers, PanelsTopLeft, Sparkles, Puzzle, Mic, type LucideIcon } from 'lucide-react'
+  Layers, PanelsTopLeft, Sparkles, Puzzle, Mic, Save, Package, WandSparkles, type LucideIcon } from 'lucide-react'
 import type { MenuCommand, PopupItem } from '../../shared/shell'
 import { zoomLevels } from '../../shared/commands'
 import { command, perform, popup } from '../commands'
 import { registry } from '../registry'
 import { useEditor } from '../store'
 import { toolbarLayout } from './toolbar-layout'
+import { useChat } from '../panels/claude/chat'
+import { reviewOpen, useVoice } from '../features/voice/store'
 
 const icons: Record<string, LucideIcon> = { view: Columns2, zoom: ZoomIn, newSlide: SquarePlus, text: Type, image: Image,
-  presentCurrent: Play, export: Share, more: Ellipsis, Format: SlidersHorizontal, Steps: Layers, Slide: PanelsTopLeft, Claude: Sparkles, voiceReview: Mic }
+  presentCurrent: Play, export: Share, more: Ellipsis, Format: SlidersHorizontal, Steps: Layers, Slide: PanelsTopLeft, Claude: Sparkles, voiceReview: Mic,
+  saveVersion: Save, package: Package, addWithClaude: WandSparkles }
 function shortcut(c?: MenuCommand) {
   const key = c?.accelerator
   if (!key) return ''
@@ -44,6 +47,9 @@ export function Toolbar() {
     return () => window.removeEventListener('resize', resize)
   }, [])
   const layout = toolbarLayout(width)
+  const reviewing = useVoice(s => reviewOpen(s.state))
+  const aside = useChat(s => !!s.voiceAside)
+  const voiceShowing = reviewing && !aside
   const entries = registry()
   const byId = new Map(entries.map(c => [c.id, c]))
   const list = (...ids: string[]) => ids.map(id => byId.get(id)).filter((c): c is MenuCommand => !!c)
@@ -70,7 +76,7 @@ export function Toolbar() {
       {tool('zoom', 'Zoom', state.sorter ? [] : zoomMenu())}
       {tool('newSlide', 'Add Slide', entries.filter(c => c.menu === 'Slide from Template'))}
       {!layout.hidden.includes('text') && <i className="divider" />}
-      {tool('text', 'Text')}{tool('image', 'Image')}
+      {tool('text', 'Text')}{tool('image', 'Image')}{tool('addWithClaude', 'Add', undefined, 'Ask Claude to add something to this slide')}
       <i className="divider" />
       <div className="split">{tool('presentCurrent', 'Play')}
         <button className="split-arrow" aria-label="Playback options" aria-haspopup="menu" title="Playback options" disabled={!present.some(c => c.enabled)}
@@ -79,13 +85,22 @@ export function Toolbar() {
     <DocumentTitle />
     <div className="tools trailing">
       {visibleExtras.map(c => tool(c.id, c.toolbarLabel ?? c.label))}
+      {tool('saveVersion', 'Save', undefined, 'Every change is saved as you make it. Save keeps a version you can go back to' + shortcut(byId.get('saveVersion')))}
+      {tool('package', 'Package', undefined, 'Package the deck as one HTML file you can send')}
       {tool('export', 'Export')}
       <div role="tablist" aria-label="Inspector panels" className="segments">{entries.filter(c => c.menu === 'Inspector').map(({ id, label }) => {
         const selected = !!byId.get(id)?.checked && !state.sorter
         const Icon = icons[label] ?? Puzzle
         return <button role="tab" aria-label={label} aria-selected={selected} aria-controls="panel" className="tool" key={id}
-          title={selected ? 'Hide Inspector' + shortcut(byId.get('inspector')) : label}
-          onClick={() => perform(command(selected ? 'inspector' : id))}><Icon aria-hidden="true" /><span>{label}</span></button>
+          title={selected && !(label === 'Claude' && voiceShowing) ? 'Hide Inspector' + shortcut(byId.get('inspector')) : label === 'Claude' && voiceShowing ? 'Claude chat' : label}
+          onClick={() => {
+            // The Claude button always leads to the chat: a voice review that has the panel steps aside.
+            if (label === 'Claude' && reviewOpen(useVoice.getState().state) && !useChat.getState().voiceAside) {
+              useChat.setState({ voiceAside: true })
+              if (selected) return
+            }
+            perform(command(selected ? 'inspector' : id))
+          }}><Icon aria-hidden="true" /><span>{label}</span></button>
       })}</div>
       {tool('more', 'More', more)}
     </div>

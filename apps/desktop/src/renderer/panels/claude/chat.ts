@@ -1,4 +1,4 @@
-import { actionUnavailable } from '../../../shared/claude'
+import { actionUnavailable, costLine } from '../../../shared/claude'
 import { create } from 'zustand'
 import type { ClaudeEvent, Finding, Option, Question, Review, Scope } from '../../../shared/claude'
 import { useEditor } from '../../store'
@@ -17,6 +17,8 @@ interface ChatState {
   /** The version of the last proposal accepted without conflicts. */
   accepted?: string
   terminal?: boolean
+  /** The chat is showing although a voice review is open. */
+  voiceAside?: boolean
   bar?: boolean
   action?: string
   pinned?: Scope
@@ -61,7 +63,7 @@ export function receiveEvent(deckId: string, event: ClaudeEvent) {
   if (event.type === 'option') useChat.setState(state => state.options?.some(option => option.review.id === event.option.review.id)
     ? {} : { options: [...state.options ?? [], event.option] })
   else if (event.type === 'usage') append('usage', event.input + ' input · ' + event.output + ' output tokens')
-  else if (event.type === 'cost') append('usage', '$' + event.usd.toFixed(4))
+  else if (event.type === 'cost') append('usage', costLine(event.usd, event.billing))
   else if ('text' in event) append(event.type, event.text)
 }
 const message = (error: unknown) => String(error instanceof Error ? error.message : error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')

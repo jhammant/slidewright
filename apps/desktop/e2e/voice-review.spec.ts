@@ -6,18 +6,28 @@ import { documentPage } from './document'
 import { clickMenu, test } from './fixture'
 
 // Stand-in speech helpers, written once per worker. The talking helper says whatever a test
-// appends to its "say" file, as one final with word timings that end just now.
+// appends to its "say" file, as one final with word timings that end just now. The "heard" file
+// is how far helpers have read, so a helper started by Resume or a microphone switch carries on
+// where the last one stopped, and a stopping helper sends what it has heard, as the real one does.
 const helpers = mkdtempSync(join(tmpdir(), 'slidewright-voice-e2e-'))
 const sayFile = join(helpers, 'say.txt')
+const heardFile = join(helpers, 'heard.txt')
 writeFileSync(sayFile, '')
+writeFileSync(heardFile, '0')
 function helper(name: string, body: string) {
   const path = join(helpers, name)
   writeFileSync(path, `#!/usr/bin/env node
 const fs = require('node:fs')
 const send = event => console.log(JSON.stringify(event))
 if (process.argv[2] === 'check') { send({ available: true }); process.exit(0) }
+const microphones = [{ id: 'built-in', name: 'Built-in microphone' }, { id: 'desk', name: 'Desk microphone' }]
+if (process.argv[2] === 'devices') { send({ devices: microphones, default: 'built-in' }); process.exit(0) }
+// The microphone named by --device when it is one of these, otherwise the system default.
+const device = process.argv.indexOf('--device')
+const microphone = (microphones.find(m => device > 0 && m.id === process.argv[device + 1]) ?? microphones[0]).name
+let drain = () => {}
 require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
-  if (line === 'stop') { send({ type: 'stopped' }); process.exit(0) }
+  if (line === 'stop') { drain(); send({ type: 'stopped' }); process.exit(0) }
 })
 ${body}
 setInterval(() => {}, 1000)
@@ -26,23 +36,26 @@ setInterval(() => {}, 1000)
 }
 const talking = helper('talking', `
 const zero = Date.now()
-send({ type: 'ready', locale: 'en-GB' })
+send({ type: 'ready', locale: 'en-GB', device: microphone })
 send({ type: 'started', at: zero })
-let read = fs.readFileSync(${JSON.stringify(sayFile)}, 'utf8').length
 let busyUntil = 0
+const pending = new Set()
+drain = () => { for (const said of pending) { clearTimeout(said.timer); said.send() } }
 setInterval(() => {
   const all = fs.readFileSync(${JSON.stringify(sayFile)}, 'utf8')
-  const lines = all.slice(read).split('\\n').filter(Boolean)
-  read = all.length
+  const lines = all.slice(Number(fs.readFileSync(${JSON.stringify(heardFile)}, 'utf8'))).split('\\n').filter(Boolean)
+  fs.writeFileSync(${JSON.stringify(heardFile)}, String(all.length))
   for (const text of lines) {
     // Speak in real time, one sentence after another: a final arrives when its last word has been said.
     const words = text.split(' '), step = 0.2
     const start = Math.max(busyUntil, (Date.now() - zero) / 1000), end = start + words.length * step
     busyUntil = end + 0.05
-    setTimeout(() => {
+    const said = { send() {
       send({ type: 'level', rms: 0.3 })
       send({ type: 'final', text, start, end, words: words.map((word, i) => ({ text: word, start: start + i * step, end: start + i * step + step * 0.8 })) })
-    }, Math.max(0, end * 1000 - (Date.now() - zero)))
+    } }
+    said.timer = setTimeout(() => { pending.delete(said); said.send() }, Math.max(0, end * 1000 - (Date.now() - zero)))
+    pending.add(said)
   }
 }, 50)`)
 const refused = helper('refused', `send({ type: 'error', code: 'microphone-denied', message: 'Microphone access was denied.' }); process.exit(1)`)
@@ -95,6 +108,26 @@ test.describe('voice review with speech', () => {
 
     await clickMenu(app, 'undo')
     await expect.poll(disk).toBe(before)
+  })
+
+  test('switches to another microphone while listening and keeps what was said before and after', async ({ editor: { page, app } }) => {
+    await start(page, app)
+    await expect(voice(page).getByText(/^Listening/)).toBeVisible()
+    const microphone = voice(page).getByLabel('Microphone', { exact: true })
+    await expect(microphone.locator('option:checked')).toHaveText('System default (Built-in microphone)')
+    await say('the title needs a verb')
+    await expect(voice(page).getByLabel('Transcript')).toContainText('the title needs a verb')
+
+    await microphone.selectOption({ label: 'Desk microphone' })
+    await expect(microphone.locator('option:checked')).toHaveText('Desk microphone')
+    await expect(voice(page).getByText(/^Listening/)).toBeVisible()
+    await say('and the chart is too busy')
+    await expect(voice(page).getByLabel('Transcript')).toContainText('and the chart is too busy')
+    await voice(page).getByRole('button', { name: 'Done' }).click()
+
+    await expect(voice(page).getByLabel('Note 1 text')).toHaveValue(/the title needs a verb/)
+    const notes = await voice(page).getByRole('textbox', { name: /^Note \d+ text$/ }).evaluateAll(fields => fields.map(f => (f as HTMLTextAreaElement).value).join(' '))
+    expect(notes).toContain('and the chart is too busy')
   })
 
   test('a click on a link while listening pins it, does not follow it and leaves the deck untouched', async ({ editor: { page, app, disk, before } }) => {

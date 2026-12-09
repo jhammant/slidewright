@@ -32,7 +32,9 @@ log('listen ' + process.argv.slice(3).join(' '))
 process.on('exit', () => log('exit'))
 if (mode.startsWith('error:')) { send({ type: 'error', code: mode.slice(6), message: 'refused' }); process.exit(1) }
 send({ type: 'preparing', progress: 0.5 })
-send({ type: 'ready', locale: 'en-GB' })
+// A microphone that is not connected falls back to the system default, as the real helper does.
+const device = process.argv.indexOf('--device')
+send({ type: 'ready', locale: 'en-GB', device: process.argv[device + 1] === 'desk' && device > 0 ? 'Desk microphone' : 'Built-in microphone' })
 send({ type: 'started', at: Date.now() - 1000 })
 if (mode === 'crash') setTimeout(() => process.exit(3), 30)
 if (mode === 'talk') setTimeout(() => send({ type: 'final', text: 'this heading', start: 0.2, end: 0.9,
@@ -104,6 +106,62 @@ describe('voice review lifecycle', () => {
     const starts = (await until(() => true))!.session.utterances.map(u => u.start)
     expect(starts[2]!).toBeGreaterThan(starts[0]!)
     expect((await until(() => true))!.session.pins).toHaveLength(1)
+  })
+
+  it('listens with the chosen microphone and names the one in use, falling back to the system default', async () => {
+    // Arrange
+    const chosen = open('one'), missing = open('two')
+
+    // Act
+    await chosen.r.voiceStart({ slide: 'intro', step: 0 }, undefined, 'desk')
+    const desk = await chosen.until(s => s?.phase === 'listening')
+    await chosen.r.voiceStop()
+    await missing.r.voiceStart({ slide: 'intro', step: 0 }, undefined, 'unplugged')
+    const fallback = await missing.until(s => s?.phase === 'listening')
+
+    // Assert
+    expect(desk!.microphone).toBe('Desk microphone')
+    expect(fallback!.microphone).toBe('Built-in microphone')
+    expect((await log()).filter(line => line.startsWith('listen'))).toEqual(['listen --device desk', 'listen --device unplugged'])
+  })
+
+  it('switches microphone while listening without losing what was said or the clock', async () => {
+    // Arrange
+    const { r, until } = open()
+    await r.voiceStart({ slide: 'intro', step: 0 })
+    const before = await until(s => s?.phase === 'listening' && s.session.utterances.length === 1)
+
+    // Act
+    await r.voiceMicrophone('desk')
+    const after = await until(s => s?.phase === 'listening' && s.microphone === 'Desk microphone' && s.session.utterances.length === 3)
+
+    // Assert
+    expect(before!.microphone).toBe('Built-in microphone')
+    expect(await log()).toEqual(['listen ', 'pause', 'stop', 'exit', 'listen --device desk'])
+    expect(after!.session.origin).toBe(before!.session.origin)
+    expect(after!.session.utterances.map(u => u.text)).toEqual(['this heading', 'is too long', 'this heading'])
+    expect(after!.session.utterances[2]!.start).toBeGreaterThan(after!.session.utterances[0]!.start)
+  })
+
+  it('remembers a microphone chosen while paused and uses it on resume', async () => {
+    // Arrange
+    const { r, until } = open()
+    await r.voiceStart({ slide: 'intro', step: 0 }, undefined, 'desk')
+    await until(s => s?.phase === 'listening')
+    await r.voicePause()
+    await until(s => s?.phase === 'paused')
+
+    // Act
+    await r.voiceMicrophone(null)
+    const paused = await until(() => true)
+    await r.voiceResume()
+    const resumed = await until(s => s?.phase === 'listening' && s.microphone !== undefined)
+
+    // Assert
+    expect(paused!.phase).toBe('paused')
+    expect(await log()).toEqual(['listen --device desk', 'pause', 'stop', 'exit', 'listen '])
+    expect(resumed!.microphone).toBe('Built-in microphone')
+    await expect(r.voiceMicrophone('')).rejects.toThrow()
   })
 
   it('carries on in typed mode when the helper crashes', async () => {
