@@ -1,0 +1,24 @@
+.history-sheet { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: 0 12px 45px var(--shadow); max-height: 90vh; }
+.history-sheet::backdrop { background: var(--backdrop); }
+.history-sheet header, .history-actions, .history-sheet form { display: flex; align-items: center; gap: 8px; }
+.history-sheet h1 { font-size: 17px; }
+.history-sheet form { flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
+.history-sheet label { display: grid; gap: 5px; width: 100%; }
+.history-sheet [role=alert], .history-sheet [aria-label="Missing files"] { margin-top: 12px; }
+.history-browser { width: min(980px, 94vw); }
+.history-body { display: grid; grid-template-columns: minmax(164px, 25%) 1fr; margin: 14px -16px; border-block: 1px solid var(--line); }
+.history-body nav, .history-detail { overflow: auto; height: min(56vh, 520px); padding: 12px; }
+.history-body nav { background: var(--rail); border-right: 1px solid var(--line); }
+.history-body nav button { display: grid; text-align: left; gap: 2px; width: 100%; padding: 7px; margin-block: 4px; }
+.history-body time { color: var(--quiet); font-size: 11px; }
+.history-body h2 { margin-block: 8px 4px; }
+.history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 8px; }
+.history-grid button { display: grid; text-align: left; align-content: start; gap: 4px; min-width: 0; }
+.history-grid img, .history-pair iframe { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border: 0; }
+.history-grid small { text-transform: capitalize; }
+.history-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.history-pair figure { margin: 0; min-width: 0; }
+.history-pair figcaption { margin-bottom: 4px; font-weight: 600; }
+.history-pair iframe { pointer-events: none; }
+.history-actions { justify-content: flex-end; flex-wrap: wrap; }
+.history-actions button { display: inline-flex; align-items: center; gap: 4px; }

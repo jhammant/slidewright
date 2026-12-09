@@ -1,0 +1,154 @@
+/* Soundings. Override these tokens on .deck in a deck's own stylesheet. */
+.deck {
+  --paper: #f6f8f7;
+  --ink: #192829;
+  --muted: #4e6061;
+  --accent: #006c70;
+  --night: #192e30;
+  --night-ink: #f2f8f6;
+  --night-muted: #c3d3d1;
+  --night-accent: #83d4cc;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: ui-serif, Georgia, "Times New Roman", serif;
+  --body-size: 48px;
+  --small-size: 32px;
+  --subhead-size: 56px;
+  --heading-size: 88px;
+  --display-size: 152px;
+  --quote-size: 100px;
+  --number-size: 288px;
+  --leading: 1.35;
+  --heading-leading: 1.05;
+  --display-leading: .98;
+  --tracking: -.045em;
+  --gutter: 112px;
+  --top: 100px;
+  --space: 40px;
+  --tight: 18px;
+  --column-gap: 100px;
+  --rule: 3px;
+  --measure: 44ch;
+  --title-measure: 16ch;
+  --quote-measure: 26ch;
+  --picture-column: 48%;
+  --caption-measure: 75%;
+  --list-indent: 1.3em;
+  --folio-inset: 38px;
+  font: var(--body-size)/var(--leading) var(--sans);
+  color: var(--ink);
+}
+
+.deck .slide {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space);
+  padding: var(--top) var(--gutter);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.deck .slide.dark {
+  --paper: var(--night);
+  --ink: var(--night-ink);
+  --muted: var(--night-muted);
+  --accent: var(--night-accent);
+}
+
+.deck .slide :where(h1, h2, h3, h4, p, ul, ol, blockquote, figure, pre) {
+  margin: 0;
+}
+
+.deck :where(h1, h2, h3, h4) {
+  font-weight: 620;
+  line-height: var(--heading-leading);
+  letter-spacing: var(--tracking);
+  text-wrap: balance;
+}
+
+.deck :where(h1, h2) { font-size: var(--heading-size); }
+.deck :where(h3, h4) { font-size: var(--subhead-size); }
+.deck :where(p, ul, ol) { max-width: var(--measure); }
+.deck :where(ul, ol) { padding-inline-start: var(--list-indent); }
+.deck li + li { margin-top: var(--tight); }
+.deck li::marker, .deck a { color: var(--accent); }
+
+.deck .slide[data-n]::after {
+  content: attr(data-n);
+  position: absolute;
+  bottom: var(--folio-inset);
+  right: var(--gutter);
+  font-size: var(--small-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.deck .slide:is(.title, .section, .quote, .big-number) {
+  justify-content: center;
+}
+
+.deck .slide:is(.title, .section) :where(h1, h2) {
+  max-width: var(--title-measure);
+  font-size: var(--display-size);
+  line-height: var(--display-leading);
+}
+
+.deck .title > p, .deck .section > p { color: var(--muted); }
+.deck .slide.section { border-inline-start: var(--tight) solid var(--accent); }
+
+.deck .slide.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: var(--column-gap);
+}
+
+.deck .two-col > :where(h1, h2) { grid-column: 1 / -1; }
+.deck .two-col > div { display: grid; gap: var(--space); }
+.deck .two-col > div > h3 { color: var(--accent); }
+
+.deck .quote blockquote {
+  max-width: var(--quote-measure);
+  font: var(--quote-size)/var(--heading-leading) var(--serif);
+  letter-spacing: var(--tracking);
+}
+
+.deck .quote cite {
+  font: inherit;
+  color: var(--muted);
+}
+
+.deck .big-number .number {
+  font-size: var(--number-size);
+  font-weight: 580;
+  line-height: var(--display-leading);
+  letter-spacing: var(--tracking);
+  color: var(--accent);
+}
+
+.deck .image-full > :is(img, svg), .deck .image-right > :is(img, svg) {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+
+.deck .slide.image-full { justify-content: flex-end; }
+.deck .image-full > .caption {
+  position: relative;
+  max-width: var(--caption-measure);
+  background: var(--paper);
+  padding: var(--space);
+}
+
+.deck .image-full .caption > p { margin-top: var(--tight); }
+.deck .slide.image-full::after { content: none; }
+
+.deck .slide.image-right {
+  justify-content: center;
+  padding-right: calc(var(--picture-column) + var(--gutter));
+}
+.deck .image-right > :is(img, svg) { width: var(--picture-column); }
+.deck .slide.image-right::after { right: auto; left: var(--gutter); }

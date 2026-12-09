@@ -1,0 +1,53 @@
+{
+  "name": "@slidewright/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Slidewright: PowerPoint for HTML decks, with Claude built in",
+  "license": "MIT",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "node scripts/build-speech.mjs && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "electron-vite build && playwright test",
+    "package": "node scripts/build-speech.mjs arm64 x64 && electron-vite build && electron-builder --mac",
+    "package:arm64": "node scripts/build-speech.mjs arm64 && electron-vite build && electron-builder --mac dir dmg --arm64",
+    "package:x64": "node scripts/build-speech.mjs x64 && electron-vite build && electron-builder --mac dir dmg --x64",
+    "package:release": "node scripts/package-release.mjs",
+    "install:local": "node scripts/install-local.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@slidewright/core": "workspace:*",
+    "@slidewright/runtime": "workspace:*",
+    "chokidar": "^6.0.0",
+    "lucide-react": "0.562.0",
+    "pdfjs-dist": "6.5.438",
+    "qrcode": "1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "slidewright": "workspace:*",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.2"
+  },
+  "productName": "Slidewright"
+}

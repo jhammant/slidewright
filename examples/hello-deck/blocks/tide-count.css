@@ -1,0 +1,3 @@
+.tide-count { display: flex; align-items: center; gap: 0.6em; margin-top: 1.2em; font-size: 0.8em; }
+.tide-count output { font-weight: 700; min-width: 1.5ch; text-align: center; }
+.tide-count button { font: inherit; padding: 0.3em 0.9em; border-radius: 0.4em; border: 2px solid currentColor; background: transparent; color: inherit; cursor: pointer; }

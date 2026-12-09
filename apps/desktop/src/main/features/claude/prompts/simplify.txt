@@ -1,0 +1,2 @@
+# Simplify a slide.
+Simplify the selected slides around one clear takeaway each.

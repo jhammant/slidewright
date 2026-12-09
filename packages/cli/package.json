@@ -1,0 +1,42 @@
+{
+  "name": "slidewright",
+  "version": "0.1.0",
+  "description": "Check and share Slidewright decks from the command line",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "slidewright": "./bin/slidewright.js"
+  },
+  "exports": {
+    "./decks": {
+      "types": "./src/decks.ts",
+      "module": "./src/decks.ts",
+      "default": "./dist/decks.js"
+    }
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src/decks.ts",
+    "src/import"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "prepare": "pnpm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "pnpm run build && vitest run"
+  },
+  "dependencies": {
+    "@slidewright/core": "workspace:*",
+    "@slidewright/runtime": "workspace:*",
+    "fast-xml-parser": "5.12.1",
+    "fflate": "0.8.4",
+    "marked": "18.4.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}

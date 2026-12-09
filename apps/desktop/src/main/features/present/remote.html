@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone Remote</title><style>
+:root{color-scheme:light dark;font:17px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}body{max-width:36rem;margin:auto;padding:1rem;color:CanvasText;background:Canvas}
+header,nav,footer{display:flex;gap:.65rem;align-items:center;justify-content:space-between}
+header,footer{font-variant-numeric:tabular-nums}h1{font-size:1.55rem;line-height:1.2;margin:.45rem 0}
+h1,p,#notes{overflow-wrap:anywhere}nav{position:sticky;top:0;padding:.6rem 0;background:Canvas}
+button{font:inherit;min-height:48px;padding:.4rem .85rem;border-radius:.5rem;border:1px solid GrayText;touch-action:manipulation}
+nav button{flex:1;min-height:64px;font-weight:650}#next{background:#216451;color:white}
+button:disabled{opacity:.55}h2{font-size:1rem}#notes{font-size:1.2rem;white-space:pre-wrap}#notes p,#notes ul{margin:.5rem 0}
+footer{border-top:1px solid GrayText;padding:1rem 0}#status{font-weight:650}
+</style></head><body>
+<header><span id="position">Phone Remote</span><output id="status" aria-live="polite">Connecting…</output></header>
+<h1 id="title"></h1><p>Up next · <span id="up-next">—</span></p>
+<nav aria-label="Slide controls"><button id="prev" disabled>Previous</button><button id="next" disabled>Next</button></nav>
+<footer><span>Elapsed <time id="elapsed">0:00</time></span><button id="blank" disabled>Black Screen</button></footer>
+<h2>Speaker notes</h2><div id="notes"></div>
+<script nonce="REMOTE_NONCE">REMOTE_SCRIPT</script></body></html>

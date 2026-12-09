@@ -1,0 +1,3 @@
+# Change this block: edit the selected interactive block.
+Change the selected interactive block as follows: {{detail}}
+Edit its markup in slides.html and its files blocks/<name>.js and blocks/<name>.css, keeping the block's name and data-k. Keep the static markup a faithful resting state. Do not change other slides or other blocks.

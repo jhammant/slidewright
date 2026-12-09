@@ -1,0 +1,12 @@
+{
+  "format": "slidewright/1",
+  "title": "A field guide to Slidewright",
+  "size": { "width": 1920, "height": 1080 },
+  "theme": "default",
+  "lang": "en",
+  "routes": [
+    { "id": "full-walk", "title": "Full walk", "targetMinutes": 12 },
+    { "id": "short-walk", "title": "Short walk", "targetMinutes": 6 }
+  ],
+  "vars": { "walk": "Salt Reed Inlet" }
+}

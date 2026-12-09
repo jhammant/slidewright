@@ -1,0 +1,3 @@
+# Insert > Interactive Block: build a new block on the scoped slide.
+Build an interactive block on this slide that does the following: {{detail}}
+Follow the interactive block rules: add one element with data-block and data-k where it fits the layout, write its resting state as readable markup, and create blocks/<name>.js (and blocks/<name>.css if it needs styles). Choose a short new slug that no existing block uses. Change nothing else on the slide unless the block needs room.

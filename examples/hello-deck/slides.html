@@ -1,0 +1,89 @@
+<section class="slide title cover" data-id="welcome" data-title="A field guide to Slidewright">
+  <img class="cover-map" data-k="map" src="assets/survey.svg" alt="A walking route follows the inlet from the gate to the landing.">
+  <h1 data-k="title">A field guide to Slidewright</h1>
+  <p data-k="lede">A walk through <span data-var="walk">the inlet</span>, told in HTML slides.</p>
+  <p class="controls" data-print="hide" data-k="controls">Press → or click to begin. <a href='#field-note'>Skip to the field note</a>.</p>
+  <aside class="notes"><p>Invite the audience to follow a short walk. The walk is also a tour of the things a deck can do.</p></aside>
+</section>
+
+<section class="slide image-full" data-id="inlet" data-title="Salt Reed Inlet" data-morph>
+  <img data-k="landscape" src="assets/inlet.svg" alt="A row of old timber posts recedes along a winding tidal channel.">
+  <div class="caption">
+    <h2 data-k="place"><span data-var="walk">The inlet</span></h2>
+    <p data-k="caption">Start with the view from the landing.</p>
+  </div>
+  <img class="inset-map" data-k="map" src="assets/survey.svg" alt="Inset map of the route.">
+  <aside class="notes"><p>Let people look for a moment. The posts are the landmark we will return to at the end.</p></aside>
+</section>
+
+<section class="slide" data-id="folder" data-exclude-routes="short-walk" data-title="A deck fits in a folder">
+  <h2 data-k="title">A deck fits in a folder</h2>
+  <p data-k="lede">The map, the words and the order of the walk travel together.</p>
+  <ul class="file-list">
+    <li data-k="slides"><code>slides.html</code> holds each stop in presenting order.</li>
+    <li data-k="manifest"><code>deck.json</code> sets the title, size and place name.</li>
+    <li data-k="assets"><code>assets/</code> holds the illustrations you see here.</li>
+  </ul>
+  <aside class="notes"><p>The place name on the opening slides comes from a single value in the manifest.</p></aside>
+</section>
+
+<section class="slide two-col" data-id="readers" data-exclude-routes="short-walk" data-title="One stop, two audiences">
+  <h2 data-k="title">One stop, two audiences</h2>
+  <div>
+    <h3 data-k="slide-heading">On the slide</h3>
+    <p data-k="slide-copy">“Follow the line of posts.” A single instruction gives everyone time to look at the water.</p>
+  </div>
+  <div>
+    <h3 data-k="notes-heading">In your notes</h3>
+    <p data-k="notes-copy">Keep the story of the old landing here. Press <kbd>N</kbd> to see your notes, the next title and your timer.</p>
+  </div>
+  <aside class="notes"><p>These posts once marked the edge of a little ferry landing. At low tide their reflections draw a second line across the channel.</p><p>Use Next in this window to carry on with the walk.</p></aside>
+</section>
+
+<section class="slide section dark" data-id="crossing" data-title="Pace the crossing">
+  <h2 data-k="title">Pace the crossing</h2>
+  <p data-k="lede">Let the audience find each landmark before you reveal the next.</p>
+  <div class="tide-count" data-block="tide-count" data-k="posts"><span>Posts passed:</span> <output>0</output> <span>of 6</span></div>
+  <aside class="notes"><p>The next slide has three steps. Click once for each landmark.</p></aside>
+</section>
+
+<section class="slide" data-id="landmarks" data-title="Trace the route">
+  <h2 data-k="title">Trace the route</h2>
+  <ol class="route">
+    <li data-s="1" data-fx="rise" data-k="gate">The gate</li>
+    <li data-s="2" data-fx="zoom" data-k="channel">The channel</li>
+    <li data-s="3" data-fx="fade" data-k="landing">The landing</li>
+  </ol>
+  <div class="directions">
+    <p data-s="1" data-s-end="2" data-fx="none" data-k="turn">Turn through the reed gate.</p>
+    <p data-s="2" data-s-end="3" data-print="hide" data-k="pause">Pause where the channel bends.</p>
+    <p data-s="3" data-k="arrive">The posts mark the landing.</p>
+  </div>
+  <aside class="notes"><p>At the gate, point out where the walk begins. On the second click, follow the bend. On the third, let the line reach the landing.</p></aside>
+</section>
+
+<section class="slide big-number" data-id="three-cues" data-exclude-routes="short-walk" data-title="Three cues on one slide">
+  <p class="number" data-k="number">3</p>
+  <h2 data-k="title">cues on one slide</h2>
+  <p data-k="body">The route stayed in place while each landmark appeared. Press ← to revisit the completed crossing.</p>
+  <aside class="notes"><p>Going back lands on the previous slide with its last cue visible. Step back again to rewind the walk.</p></aside>
+</section>
+
+<section class="slide" data-id="high-water" data-title="The high-water route" data-hidden>
+  <h2 data-k="title">The high-water route</h2>
+  <p data-k="body">When water reaches the gate, take the path along the upper bank. Keep this alternate stop in the editor for another telling.</p>
+  <aside class="notes"><p>This slide is hidden. Remove its hidden flag to include the detour in a presentation or PDF.</p></aside>
+</section>
+
+<section class="slide image-right" data-id="field-copy" data-title="Take a field copy">
+  <h2 data-k="title">Take a field copy</h2>
+  <p data-k="body">Print the deck for the walk. Each stop gets its own page, and the whole route appears together.</p>
+  <img data-k="map" src="assets/survey.svg" alt="Survey drawing of the narrow inlet with three points joined along the bank.">
+  <aside class="notes"><p>The alternate route stays out of the handout. The map lives in the deck folder, so it travels with the slides.</p></aside>
+</section>
+
+<section class="slide quote dark" data-id="field-note" data-title="A note for the next walk">
+  <blockquote data-k="quote" style="max-width: 23ch">“Give people one landmark they can find again on the way home.”</blockquote>
+  <cite data-k="source">From the inlet field notebook</cite>
+  <aside class="notes"><p>Invite someone to name the detail they remember. To tell your own story, replace the walk with your own place and observations.</p></aside>
+</section>

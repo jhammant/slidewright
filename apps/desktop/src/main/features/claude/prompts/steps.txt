@@ -1,0 +1,2 @@
+# Add click steps.
+Add click steps in the order the audience should see the points.

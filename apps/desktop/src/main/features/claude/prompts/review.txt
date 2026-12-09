@@ -1,0 +1,3 @@
+# Read-only colleague review.
+Review the deck as a sharp colleague. Look for unclear points, density, label titles, inconsistent terms or numbers between slides, weak ending, missing notes and sections too long for the stated time. Ground each finding in a slide. Return only a JSON array of objects with slide (existing id), kind (use clarity, density, title, terminology, numbers, ending, missing-notes or timing), severity (high, medium or low), reason (one concrete sentence). Do not edit files.
+{{detail}}

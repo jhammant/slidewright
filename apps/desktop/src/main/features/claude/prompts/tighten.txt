@@ -1,0 +1,2 @@
+# Shorten selected text.
+Tighten the selected text while preserving its point, evidence and voice.

@@ -1,0 +1,307 @@
+import { documentPage } from './document'
+import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect } from '@playwright/test'
+import { DeckDoc } from '@slidewright/core'
+import { clickMenu, menuEnabled, mod, test, windowNamed } from './fixture'
+import { copySample } from '../../../examples/copy-sample'
+
+test('open deck, capture thumbnails and drag to reorder in the navigator', async ({ editor }) => {
+  const { page, before, disk } = editor
+  const first = page.locator('[data-slide-id="welcome"]')
+  const next = page.locator('[data-slide-id="inlet"]')
+  await expect(first.locator('img')).toBeVisible({ timeout: 25_000 })
+  const start = (await first.boundingBox())!
+  const end = (await next.boundingBox())!
+  await page.mouse.move(start.x + 30, start.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 30, start.y + 44, { steps: 4 })
+  await page.mouse.move(end.x + 30, end.y + end.height * .65, { steps: 10 })
+  await page.mouse.up()
+  const expected = DeckDoc.parse(before).apply({ type: 'moveSlide', id: 'welcome', toIndex: 1 }).doc.source
+  await expect.poll(disk).toBe(expected)
+})
+
+test('duplicate, hide, and delete from the sorter', async ({ editor }) => {
+  const { page, disk, before } = editor
+  await clickMenu(editor.app, 'sorter')
+  await page.locator('[data-slide-id="welcome"]').click()
+  await page.keyboard.press(mod + '+d')
+  const copy = page.locator('[data-slide-id="welcome-copy"]')
+  await expect(copy).toHaveAttribute('aria-pressed', 'true')
+  await editor.app.evaluate(({ Menu, dialog }) => {
+    const original = Menu.prototype.popup
+    Menu.prototype.popup = function (options) {
+      Menu.prototype.popup = original
+      // Playwright cannot drive AppKit menu tracking. Select the actual native MenuItem.
+      this.getMenuItemById('hide')!.click()
+      options?.callback?.()
+    }
+    Object.assign(dialog, { showMessageBox: async () => ({ response: 1 }) })
+  })
+  await copy.click({ button: 'right' })
+  await expect.poll(async () => DeckDoc.parse(await disk()).slide('welcome-copy')?.hidden).toBe(true)
+  await copy.click()
+  await page.keyboard.press('Backspace')
+  await expect(copy).toHaveCount(0)
+  await expect.poll(async () => DeckDoc.parse(await disk()).slides().map(s => s.id)).toEqual(DeckDoc.parse(before).slides().map(s => s.id))
+})
+
+test('edit heading in the stage, undo and redo restore exact file bytes', async ({ editor }) => {
+  const { page, before, disk } = editor
+  const heading = page.frameLocator('iframe[title="Slide preview"]').locator('[data-id="welcome"] h1')
+  await heading.click()
+  const outline = page.frameLocator('iframe').locator('[data-editor-selection]')
+  await expect(outline).toBeVisible()
+  await expect(outline).toContainText('title')
+  await expect.poll(async () => {
+    const a = await heading.boundingBox()
+    const b = await outline.boundingBox()
+    return a && b && Math.max(...(['x','y','width','height'] as const).map(key => Math.abs(a[key] - b[key])))
+  }).toBeLessThan(1)
+  await heading.dblclick()
+  await expect(heading).toHaveAttribute('contenteditable', 'plaintext-only')
+  await heading.fill('Walking the inlet')
+  await heading.press(mod + '+Enter')
+  const expected = before.replace('>A field guide to Slidewright</h1>', '>Walking the inlet</h1>')
+  await expect.poll(disk).toBe(expected)
+  await heading.click()
+  await page.keyboard.press(mod + '+z')
+  await expect.poll(disk).toBe(before)
+  await clickMenu(editor.app, 'redo')
+  await expect.poll(disk).toBe(expected)
+})
+
+test('save notes after a pause and undo the paragraphs and bullets as one edit', async ({ editor }) => {
+  const { page, disk, before } = editor
+  const notes = page.getByRole('textbox', { name: 'Speaker notes' })
+  await notes.fill('Introduce the route.\n- Pause at the gate')
+  const expected = DeckDoc.parse(before).apply({ type: 'setNotes', id: 'welcome',
+    html: '<p>Introduce the route.</p><ul><li>Pause at the gate</li></ul>' }).doc.source
+  await expect.poll(disk).toBe(expected)
+  await notes.press(mod + '+z')
+  await expect.poll(disk).toBe(before)
+  await expect(notes).toHaveValue(/Invite the audience/)
+})
+
+test('an external edit patches the preview and is undoable', async ({ editor }) => {
+  const { page, dir, before, disk } = editor
+  const heading = page.frameLocator('iframe').locator('[data-id="welcome"] h1')
+  const after = before.replace('>A field guide to Slidewright</h1>', '>From another editor</h1>')
+  await writeFile(join(dir, 'slides.html'), after)
+  await expect(heading).toHaveText('From another editor')
+  await clickMenu(editor.app, 'undo')
+  await expect.poll(disk).toBe(before)
+  await expect(heading).toHaveText('A field guide to Slidewright')
+})
+
+test('copy selected slides into another deck without changing the original', async ({ editor }) => {
+  const { page, app, dir, before, disk } = editor
+  const target = join(dir, '..', 'second')
+  await copySample(target)
+  await page.locator('[data-slide-id="welcome"]').click()
+  await page.locator('[data-slide-id="inlet"]').click({ modifiers: ['Shift'] })
+  await page.keyboard.press(mod + '+c')
+  await app.evaluate(({ dialog }, folder) => {
+    Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths: [folder] }) })
+  }, target)
+  const frame = page.locator('iframe')
+  const originalURL = await frame.getAttribute('src')
+  await app.evaluate(({ Menu, BrowserWindow }) => {
+    const open = Menu.getApplicationMenu()!.getMenuItemById('open-deck')!
+    open.click(undefined, BrowserWindow.getFocusedWindow(), undefined)
+  })
+  const second = await documentPage(app, target)
+  await expect(frame).toHaveAttribute('src', originalURL!)
+  await expect(second.locator('iframe')).not.toHaveAttribute('src', originalURL!)
+  await second.locator('[data-slide-id="welcome"]').click()
+  await second.keyboard.press(mod + '+v')
+
+  await expect(second.locator('[data-slide-id="welcome-2"]')).toBeVisible()
+  await expect.poll(async () => DeckDoc.parse(await readFile(join(target, 'slides.html'), 'utf8')).slides().slice(0, 4).map(s => s.id))
+    .toEqual(['welcome', 'welcome-2', 'inlet-2', 'inlet'])
+  expect(await disk()).toBe(before)
+})
+
+test('Play opens the selected slide on Stage with its notes in the private Presenter', async ({ editor: { page, app } }) => {
+  await page.locator('[data-slide-id="landmarks"]').click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  const stage = await windowNamed(app, 'A field guide to Slidewright - Slides')
+  const presenter = await windowNamed(app, 'A field guide to Slidewright - Presenter')
+  await expect(stage.locator('[data-active]')).toHaveAttribute('data-id', 'landmarks')
+  await expect(presenter.locator('.pr-note-text')).toContainText('point out where the walk begins')
+  await presenter.getByRole('button', { name: 'End', exact: true }).click()
+  await expect.poll(() => stage.isClosed() && presenter.isClosed()).toBe(true)
+  await expect(page.getByTitle('Slide preview')).toBeVisible()
+})
+
+test('drag a heading at fit zoom, cancel a second drag, and undo the move once', async ({ editor }) => {
+  const { page, disk, before } = editor
+  const frame = page.frameLocator('iframe')
+  const title = frame.locator('[data-id="welcome"] h1')
+  await title.click()
+  const grip = frame.locator('[data-move-grip]')
+  const start = (await grip.boundingBox())!
+  const scale = await title.evaluate(el => {
+    const deck = el.closest<HTMLElement>('main.deck')!
+    return deck.getBoundingClientRect().width / deck.offsetWidth
+  })
+  const x = start.x + start.width / 2, y = start.y + start.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.keyboard.down('Control')
+  await page.mouse.move(x + 73 * scale, y + 37 * scale, { steps: 5 })
+  await page.mouse.up()
+  await page.keyboard.up('Control')
+  await expect.poll(async () => {
+    const value = DeckDoc.parse(await disk()).element({ slide: 'welcome', k: 'title' })!.style.translate
+    if (!value) return Infinity
+    const [dx, dy] = value.split(' ').map(v => parseFloat(v))
+    return Math.max(Math.abs(dx! - 73), Math.abs(dy! - 37))
+  }).toBeLessThanOrEqual(8)
+  const moved = await disk()
+  const box = (await grip.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 32, box.y + 15, { steps: 5 })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await expect(title).toHaveAttribute('style', DeckDoc.parse(moved).element({ slide: 'welcome', k: 'title' })!.attrs.style!)
+  await clickMenu(editor.app, 'undo')
+  await expect.poll(disk).toBe(before)
+  await expect.poll(() => menuEnabled(editor.app, 'undo')).toBe(false)
+})
+
+test('resize an image in design pixels with eight handles and keep its ratio', async ({ editor }) => {
+  const { page, disk, before } = editor
+  const frame = page.frameLocator('iframe')
+  const img = frame.locator('[data-id="welcome"] img')
+  await img.click()
+  const bounds = (await img.boundingBox())!
+  const width = await img.evaluate(el => parseFloat(getComputedStyle(el).width))
+  await expect(frame.locator('[data-handle]')).toHaveCount(8)
+  // The image meets the right and bottom stage edges, so use the west handle.
+  const handle = (await frame.locator('[data-handle="w"]').boundingBox())!
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.keyboard.down('Control')
+  await page.mouse.move(handle.x + handle.width / 2 + bounds.width / 4, handle.y + handle.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await page.keyboard.up('Control')
+  const ref = { slide: 'welcome', k: 'map' }
+  await expect.poll(async () => DeckDoc.parse(await disk()).element(ref)?.style.width).toMatch(/px$/)
+  const css = DeckDoc.parse(await disk()).element(ref)!.style
+  expect(Math.abs(parseFloat(css.width!) - width * .75)).toBeLessThan(5)
+  expect(parseFloat(css.width!) / parseFloat(css.height!)).toBeCloseTo(bounds.width / bounds.height, 2)
+  await clickMenu(editor.app, 'undo')
+  await expect.poll(disk).toBe(before)
+})
+
+test('format font size and theme colour, reset both to original bytes, and undo each action', async ({ editor }) => {
+  const { page, disk, before } = editor
+  await page.frameLocator('iframe').locator('[data-id="welcome"] h1').click()
+  const size = page.getByRole('spinbutton', { name: 'Font size', exact: true })
+  const ref = { slide: 'welcome', k: 'title' }
+  const font = DeckDoc.parse(before).apply({ type: 'setStyle', ref, props: { 'font-size': '80px' } }).doc
+  const both = font.apply({ type: 'setStyle', ref, props: { color: 'var(--accent)' } }).doc
+  const colour = both.apply({ type: 'setStyle', ref, props: { 'font-size': null } }).doc
+  await size.fill('80')
+  await size.press('Enter')
+  await expect.poll(disk).toBe(font.source)
+  await page.getByRole('button', { name: 'Colour --accent', exact: true }).click()
+  await expect.poll(disk).toBe(both.source)
+  await page.getByRole('button', { name: 'Reset font size' }).click()
+  await expect.poll(disk).toBe(colour.source)
+  await page.getByRole('button', { name: 'Reset colour', exact: true }).click()
+  await expect.poll(disk).toBe(before)
+  for (const expected of [colour.source, both.source, font.source, before]) {
+    await clickMenu(editor.app, 'undo')
+    await expect.poll(disk).toBe(expected)
+  }
+})
+
+test('replace an image through the picker and undo the copied file and source together', async ({ editor }) => {
+  const { page, app, dir, disk, before } = editor
+  const ref = { slide: 'welcome', k: 'map' }
+  const image = page.frameLocator('iframe').locator('[data-id="welcome"] img')
+  await image.click()
+  await app.evaluate(({ dialog }, path) => {
+    Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths: [path] }) })
+  }, join(dir, 'assets/inlet.svg'))
+  await page.getByRole('button', { name: 'Replace…' }).click()
+  const src = 'assets/inlet-2.svg'
+  await expect.poll(async () => DeckDoc.parse(await disk()).element(ref)?.attrs.src).toBe(src)
+  expect(await readFile(join(dir, src))).toEqual(await readFile(join(dir, 'assets/inlet.svg')))
+  await expect(image).toHaveAttribute('src', src)
+  await clickMenu(editor.app, 'undo')
+  await expect.poll(disk).toBe(before)
+  await expect.poll(() => readFile(join(dir, src)).then(() => true, () => false)).toBe(false)
+})
+
+test('drag elements between click steps and reorder entire steps on disk with one undo per action', async ({ editor }) => {
+  const { page, disk, before } = editor
+  const frame = page.frameLocator('iframe')
+  await frame.locator('[data-id="welcome"] h1').click()
+  await page.getByRole('tab', { name: 'Steps' }).click()
+  const newStep = page.getByRole('button', { name: 'Appear on a new step' })
+  const row = (n: number) => page.locator('[data-step-row="' + n + '"]')
+  const steps = async () => {
+    const doc = DeckDoc.parse(await disk())
+    return ['title', 'lede', 'map'].map(k => doc.element({ slide: 'welcome', k })?.step ?? 0)
+  }
+  await newStep.click()
+  await expect.poll(steps).toEqual([1, 0, 0])
+  const first = await disk()
+  await row(0).getByRole('button', { name: 'p lede', exact: true }).click()
+  await newStep.click()
+  await expect.poll(steps).toEqual([1, 2, 0])
+  const second = await disk()
+  await row(0).getByRole('button', { name: 'img map' }).dragTo(row(2))
+  await expect.poll(steps).toEqual([1, 2, 2])
+  const joined = await disk()
+  await row(2).getByRole('button', { name: 'Step 2', exact: true }).dragTo(row(1))
+  await expect.poll(steps).toEqual([2, 1, 1])
+  await page.getByRole('button', { name: 'Step forward', exact: true }).click()
+  await expect(page.locator('footer')).toContainText('Step 1 of 2')
+  await expect(frame.locator('[data-id="welcome"] h1')).toBeVisible()
+  await expect(frame.locator('[data-id="welcome"] h1')).toHaveCSS('opacity', '0.28')
+  for (const source of [joined, second, first, before]) {
+    await clickMenu(editor.app, 'undo')
+    await expect.poll(disk).toBe(source)
+  }
+})
+
+test('drop an image on empty slide space to insert it before the speaker notes', async ({ editor }) => {
+  const { page, disk, before } = editor
+  const frame = page.frameLocator('iframe')
+  await frame.locator('.slide[data-active]').evaluate(el => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File(['image'], 'dropped.svg', { type: 'image/svg+xml' }))
+    el.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }))
+  })
+  await page.getByLabel('Drop image on slide').evaluate(el => {
+    const r = el.getBoundingClientRect()
+    const transfer = new DataTransfer()
+    transfer.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'],
+      'dropped.svg', { type: 'image/svg+xml' }))
+    el.dispatchEvent(new DragEvent('drop', { clientX: r.left + 2, clientY: r.top + 2, bubbles: true,
+      cancelable: true, dataTransfer: transfer }))
+  })
+  await expect.poll(async () => DeckDoc.parse(await disk()).elements('welcome').at(-1)?.attrs.src).toBe('assets/dropped.svg')
+  await expect(frame.locator('[data-active] img + aside.notes')).toHaveCount(1)
+  await clickMenu(editor.app, 'undo')
+  await expect.poll(disk).toBe(before)
+})
+
+test('closing with a focused stage edit saves the draft and releases the window', async ({ editor }) => {
+  const { page, app, disk } = editor
+  const heading = page.frameLocator('iframe').locator('[data-id="welcome"] h1')
+  await heading.dblclick()
+  await heading.fill('Final edit before close')
+  const closed = page.waitForEvent('close', { timeout: 5000 })
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().find(win => win.webContents.getURL().startsWith('app://editor/'))!.close()
+  })
+  await closed
+  expect(DeckDoc.parse(await disk()).element({ slide: 'welcome', k: 'title' })?.text).toBe('Final edit before close')
+})

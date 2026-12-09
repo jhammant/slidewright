@@ -1,0 +1,3 @@
+# Prepare audience questions with supporting evidence.
+Return only a JSON array of exactly ten difficult audience questions. Each object has question, answer and slide (the existing id supporting the answer). Acknowledge evidence gaps. Do not edit files.
+{{detail}}

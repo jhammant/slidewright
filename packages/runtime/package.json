@@ -1,0 +1,17 @@
+{
+  "name": "@slidewright/runtime",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "src",
+    "themes"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4"
+  }
+}

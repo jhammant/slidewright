@@ -1,0 +1,21 @@
+# Make the changes a presenter asked for in a voice review.
+These are notes from a voice review. The presenter talked through the deck and clicked things on the slides while they spoke. Each note is a transcript of someone thinking aloud.
+
+How to read the notes:
+- Speech recognition makes mistakes, especially with names. When a word looks wrong, prefer the reading that matches words on the slide.
+- Ignore filler, false starts and repetition. When the speaker corrects themselves, the later instruction wins.
+- [n] marks the moment the speaker clicked the element listed under the note as [n]. "This", "that", "here" and "it" next to a marker mean that element. A step greater than 0 means the click happened after that many reveal steps.
+- A note can ask for a change across the deck, such as "make every heading sentence case". Apply it everywhere it covers.
+
+What to do:
+- Make every change the notes ask for, and nothing they do not ask for.
+- A question, or an observation with no request, changes nothing.
+- Skip a note you cannot understand. Never guess what it means.
+
+You have the whole deck source, a contact sheet of every slide, and a full-size picture of each slide that has a note.
+
+End your reply with one line per note, in order, in exactly this form:
+Note 1: done
+Note 2: skipped - why, in a few words
+
+{{notes}}

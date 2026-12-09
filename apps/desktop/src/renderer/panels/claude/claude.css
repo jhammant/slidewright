@@ -1,0 +1,88 @@
+.claude-panel { padding: 14px; display: grid; gap: 16px; }
+.claude-bar, .claude-test, .claude-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.claude-bar, .claude-test { justify-content: space-between; }
+.claude-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.claude-actions button { font-size: 12px; }
+.claude-panel textarea { display: block; width: 100%; resize: vertical; padding: 9px; margin-bottom: 6px; }
+.claude-log { max-height: 32vh; overflow: auto; border-block: 1px solid var(--line); }
+.claude-log p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.line-user { font-weight: 550; }
+.line-text { margin-block: 6px; }
+.line-text > * { margin: 0 0 6px; }
+.line-text ul, .line-text ol { padding-left: 18px; }
+.line-text li { margin-bottom: 3px; }
+.line-text code { padding: 0 3px; border-radius: 3px; background: var(--line); font: 11px ui-monospace, 'SF Mono', Menlo, monospace; }
+.line-activity, .line-usage, .claude-review small, .claude-pair figcaption { font-size: 11px; color: var(--quiet); }
+.line-error, .claude-conflict { color: var(--warning); }
+.claude-review { min-width: 0; }
+.claude-review article { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.claude-review label { display: flex; align-items: baseline; gap: 6px; }
+.claude-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.claude-pair figure { margin: 0; min-width: 0; }
+.claude-try { display: block; width: 100%; margin-top: 6px; border: 1px solid var(--line, #ccc); border-radius: 4px; background: #000; }
+.claude-pair img, .claude-pair figure span { width: 100%; border: 1px solid var(--line); display: block; }
+.claude-pair figure span { padding: 6px; font-size: 11px; }
+.claude-review summary { font-size: 12px; cursor: pointer; }
+.claude-review pre { overflow: auto; max-height: 180px; margin: 4px 0; padding: 6px; font-size: 11px; background: var(--rail); }
+.claude-review del, .claude-review ins { text-decoration: none; }
+.claude-review del { color: var(--removed); }
+.claude-review ins { color: var(--added); }
+.claude-handoff { justify-self: start; }
+.claude-settings, .claude-settings label { display: grid; gap: 6px; }
+.claude-settings { gap: 12px; }
+.claude-settings h2 { font-size: 18px; margin: 0 0 4px; }
+.claude-settings small { overflow-wrap: anywhere; }
+.claude-settings .claude-buttons { justify-content: end; }
+
+.ask-bar, .claude-options, .describe-deck, .findings-dialog {
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 9px; padding: 20px; box-shadow: 0 8px 32px var(--shadow);
+}
+.ask-bar::backdrop { background: transparent; }
+.ask-bar { position: fixed; margin: 0; width: min(440px,94vw); }
+.ask-bar header, .describe-deck header, .claude-options header, .findings-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ask-bar form, .ask-bar label, .describe-deck form, .describe-deck label { display: grid; gap: 8px; }
+.ask-bar form, .describe-deck form { gap: 14px; }
+.ask-bar textarea, .describe-deck textarea, .describe-deck input { width: 100%; padding: 7px; }
+.ask-bar .primary { justify-self: end; }
+.describe-deck { width: min(640px,94vw); max-height: 92dvh; overflow: auto; }
+.describe-deck header, .claude-options header, .findings-dialog header { margin-bottom: 12px; }
+.describe-deck h2, .claude-options h2 { font-size: 18px; }
+.new-deck-choices { display: flex; gap: 8px; }
+.new-deck-choices button { display: inline-flex; align-items: center; gap: 8px; }
+.new-deck-choices svg { width: 18px; color: var(--accent); }
+.claude-options, .describe-deck.building { width: 94vw; height: 92dvh; max-width: none; max-height: none; }
+.claude-options[open], .describe-deck.building[open] { display: flex; flex-direction: column; gap: 8px; }
+.claude-options::backdrop, .describe-deck::backdrop, .findings-dialog::backdrop { background: var(--backdrop); }
+.option-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 14px; }
+.option-grid article { display: flex; flex-direction: column; gap: 5px; min-height: 0; min-width: 0; }
+.option-grid h3 { font-size: 13px; margin: 0; }
+.option-preview { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; background: var(--canvas); }
+.option-preview iframe { width: min(100cqw, calc(100cqh * var(--slide-ratio))); height: auto; aspect-ratio: var(--slide-ratio); border: 0; }
+.option-problems { max-height: 3.4em; overflow: auto; overflow-wrap: anywhere; }
+@media (max-width: 800px), (max-height: 550px) {
+  .claude-options { overflow: auto; }
+  .option-grid { display: flex; flex-direction: column; flex: none; }
+  .option-problems { max-height: none; }
+  .option-preview { flex: none; height: min(45dvh, 52vw); }
+}
+.describe-deck fieldset { border: 0; padding: 0; }
+.describe-deck li { border-top: 1px solid var(--line); padding: 10px 0; }
+.describe-deck li label { grid-template-columns: 4em 1fr; align-items: center; margin-bottom: 5px; }
+.source-drop { padding: 12px; border: 1px dashed var(--line); }
+.build-preview { display: grid; grid-template-columns: clamp(120px,16%,220px) minmax(0,1fr); gap: 12px; flex: 1; min-height: 0; }
+.build-preview nav { overflow: auto; display: grid; align-content: start; gap: 4px; }
+.build-preview figure { margin: 0; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; background: var(--canvas); }
+.build-preview img { width: 100%; height: 100%; object-fit: contain; }
+.build-preview figcaption { background: var(--surface); }
+.claude-insights article { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--rail); }
+.claude-insights p { margin-block: 6px; user-select: text; }
+.claude-insights section, .claude-insights > h2 { margin-bottom: 10px; }
+:is(.ask-bar,.describe-deck,.claude-panel) textarea { border: 1px solid var(--line); border-radius: 6px; background: var(--control); }
+
+.claude-stop { position: fixed; bottom: 12px; right: 16px; z-index: 10; }
+.describe-deck .brief-fields { display: grid; gap: 14px; min-width: 0; }
+.claude-data-notice { font-size: 12px; color: var(--quiet); }
+.claude-data-notice p { margin: 0 0 4px; }
+.findings-dialog { width: min(620px,94vw); max-height: 90dvh; overflow: auto; }
+.findings-dialog h2 { font-size: 18px; }

@@ -1,0 +1,2 @@
+# Repair slide layout.
+Fix the layout. Use theme spacing and alignment, preserve the meaning, and inspect the result.

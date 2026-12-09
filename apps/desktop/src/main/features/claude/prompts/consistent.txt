@@ -1,0 +1,2 @@
+# Align the deck with itself.
+Make terminology, numbers, type scale and layout consistent across the deck. Flag contradictions that the source cannot resolve.

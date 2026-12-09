@@ -1,0 +1,1 @@
+Turn this imported deck into clean, consistent, editable slides. Replace absolute positioning with ordinary HTML and shared deck styles where possible. Preserve the exact words, slide order, images, speaker notes and hidden slides. Use a consistent type scale and spacing, then check the rendered slides for overflow.

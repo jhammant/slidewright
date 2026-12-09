@@ -1,0 +1,4 @@
+# Build one approved outline item.
+Edit only the placeholder slide {{id}}. Follow its approved title, point and layout exactly. Write spoken notes that fit its share of the talk. Use the supplied source material.
+Brief: {{brief}}
+Approved outline in order: {{outline}}

@@ -1,0 +1,3 @@
+# Automatic repair after a local check.
+Fix these problems in the working copy. Inspect the attached renders and keep successful changes.
+{{report}}

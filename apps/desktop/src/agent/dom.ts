@@ -1,0 +1,84 @@
+import type { ElementRef } from '@slidewright/core'
+export { patchSlides } from '../shared/patch-slides'
+
+type AgentCapabilities = Pick<import('../shared/dialect').DialectDeck['capabilities'], 'contentRoot' | 'runtimeNodes' | 'move' | 'preview' | 'steps'>
+export const capabilities: Partial<AgentCapabilities> = JSON.parse(decodeURIComponent(document.currentScript?.getAttribute('data-capabilities') ?? '%7B%7D'))
+export function stageElement() {
+  return document.querySelector<HTMLElement>('main.deck,[data-deck-stage]') ?? document.querySelector('section.slide[data-id]')?.parentElement
+}
+function ignored(el: Element) { return capabilities.runtimeNodes?.some(selector => el.closest(selector)) }
+function children(el: Element) { return Array.from(el.children).filter(child => !ignored(child)) }
+export const inline = new Set('b strong i em u span a br code sup sub'.split(' '))
+/** A block of running text: it has words, and everything inside it is inline markup. */
+export function textBlock(node: Element) {
+  return Boolean(node.textContent?.trim()) && Array.from(node.querySelectorAll('*')).every(child => inline.has(child.localName))
+}
+export function refFor(element: Element): ElementRef | null {
+  const slide = element.closest('section.slide[data-id]')
+  if (!slide || ignored(element) || (capabilities.contentRoot && !slide.querySelector(capabilities.contentRoot)?.contains(element))) return null
+  const path: number[] = []
+  let node = element
+  while (node !== slide) {
+    const parent = node.parentElement!
+    path.unshift(children(parent).indexOf(node))
+    node = parent
+  }
+  const k = element.getAttribute('data-k')
+  return { slide: slide.getAttribute('data-id')!, path, ...(k !== null && { k }) }
+}
+
+export function resolveRef(root: ParentNode, ref: ElementRef) {
+  let node: Element | undefined = Array.from(root.querySelectorAll('section.slide')).find(s => s.getAttribute('data-id') === ref.slide)
+  if (!node) return
+  if (ref.k !== undefined) {
+    if (node.getAttribute('data-k') === ref.k) return node
+    const root = capabilities.contentRoot ? node.querySelector(capabilities.contentRoot) : node
+    if (root?.getAttribute('data-k') === ref.k) return root
+    return Array.from(root?.querySelectorAll('[data-k]') ?? []).find(el => el.getAttribute('data-k') === ref.k && !ignored(el))
+  }
+  for (const i of ref.path ?? []) node = node && children(node)[i]
+  return node
+}
+
+/** Interactive blocks and web embeds are selected whole. Their insides are never edited on the canvas. */
+export const blockSelector = '[data-block], iframe[data-embed]'
+
+/** While Try it is on, pointer and key input inside a block belongs to the block. */
+export function trying(target: EventTarget | null) {
+  return document.documentElement.dataset.blocks === 'live' && target instanceof Element && !!target.closest(blockSelector)
+}
+
+export function editable(el: Element) {
+  return el instanceof HTMLElement && !el.closest(blockSelector) && !el.matches('section,aside,script,style,iframe,img,video,audio,br,hr,input,button,select,textarea,object,embed,canvas') &&
+    Array.from(el.querySelectorAll('*')).every(child => inline.has(child.localName))
+}
+
+/** Only original inline nodes may retain their original attributes. Pasted markup gains none. */
+export function originalAttributes(el: Element) {
+  const attrs = new WeakMap<Element, [string, string][]>()
+  for (const child of el.querySelectorAll('*')) attrs.set(child, Array.from(child.attributes, a => [a.name, a.value]))
+  return attrs
+}
+
+export function cleanInline(el: Element, originals: ReturnType<typeof originalAttributes>) {
+  function copy(node: Node, output: Node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      output.appendChild(document.createTextNode(node.textContent || ''))
+      return
+    }
+    if (!(node instanceof Element) || node.matches('script,style,template,iframe,object')) return
+    let target = output
+    if (inline.has(node.localName)) {
+      const clean = document.createElement(node.localName)
+      for (const [name, value] of originals.get(node) ?? []) {
+        if (/^on/i.test(name) || (name === 'href' && /^\s*(?:javascript|data|vbscript):/i.test(value))) continue
+        clean.setAttribute(name, value)
+      }
+      target = output.appendChild(clean)
+    } else if (node.matches('div,p') && output.hasChildNodes()) output.appendChild(document.createElement('br'))
+    for (const child of node.childNodes) copy(child, target)
+  }
+  const wrapper = document.createElement('div')
+  for (const child of el.childNodes) copy(child, wrapper)
+  return wrapper.innerHTML
+}

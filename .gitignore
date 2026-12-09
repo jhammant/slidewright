@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+release/
+.slidewright/
+.agent-context/
+.DS_Store
+*.log
+.env*
+coverage/
+.project-map/

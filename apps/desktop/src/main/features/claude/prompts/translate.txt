@@ -1,0 +1,2 @@
+# Translate a separate deck copy.
+Translate all audience-facing text, titles and speaker notes into {{detail}}. Update the language metadata in the deck's own format if supported. Preserve keys, ids, assets, layout and numbers. The user will review and save this as a separate deck.

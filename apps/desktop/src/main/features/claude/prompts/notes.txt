@@ -1,0 +1,2 @@
+# Write spoken speaker notes for the selected scope.
+Write or improve speaker notes in plain spoken sentences. Use the stated duration to allocate speaking time. Avoid reading slide text aloud. {{detail}}

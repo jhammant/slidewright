@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1080" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Three slides stacked like sheets of paper">
+  <rect width="800" height="1080" fill="#dde8e5"/>
+  <g transform="translate(120 250)">
+    <rect x="96" y="-64" width="560" height="315" fill="#b9cfcb"/>
+    <rect x="48" y="-32" width="560" height="315" fill="#cfdfdb"/>
+    <rect x="0" y="0" width="560" height="315" fill="#f6f8f7"/>
+    <rect x="44" y="60" width="300" height="34" fill="#192829"/>
+    <rect x="44" y="124" width="420" height="14" fill="#9fb3b0"/>
+    <rect x="44" y="154" width="360" height="14" fill="#9fb3b0"/>
+    <rect x="44" y="184" width="390" height="14" fill="#9fb3b0"/>
+    <rect x="44" y="246" width="96" height="10" fill="#006c70"/>
+  </g>
+  <g transform="translate(120 660)" fill="none" stroke="#006c70" stroke-width="3">
+    <rect x="0" y="0" width="120" height="68"/>
+    <rect x="146" y="0" width="120" height="68"/>
+    <rect x="292" y="0" width="120" height="68" stroke-width="6"/>
+    <rect x="438" y="0" width="120" height="68"/>
+  </g>
+</svg>

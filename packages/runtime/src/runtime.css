@@ -1,0 +1,147 @@
+html, body {
+  margin: 0;
+}
+
+main.deck {
+  width: var(--deck-width, 1920px);
+}
+
+main.deck > section.slide {
+  box-sizing: border-box;
+  position: relative;
+  width: var(--deck-width, 1920px);
+  height: var(--deck-height, 1080px);
+  overflow: hidden;
+  break-inside: avoid;
+}
+
+.deck .slide [hidden],
+.deck > .slide > aside.notes,
+.deck [data-deck-value] > * {
+  display: none !important;
+}
+
+.deck [data-deck-generated]::before {
+  content: attr(data-deck-value);
+}
+
+/* The normal flow is also the print layout. A break before each subsequent
+   visible slide avoids a blank last sheet when the deck ends in hidden slides. */
+.deck > .slide:not([data-hidden], [data-off-route]) ~ .slide:not([data-hidden], [data-off-route]) {
+  break-before: page;
+}
+
+@media screen {
+  html:not([data-mode="print"], [data-mode="scroll"]),
+  html:not([data-mode="print"], [data-mode="scroll"]) body {
+    overflow: hidden;
+    background: #202625;
+  }
+
+  html:not([data-mode="print"], [data-mode="scroll"]) main.deck {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    height: var(--deck-height, 1080px);
+    transform: translate(-50%, -50%) scale(var(--deck-scale, 1));
+    transform-origin: center;
+  }
+
+  html:not([data-mode="print"], [data-mode="scroll"]) .deck > .slide:not([data-active], [data-morph-out]) {
+    display: none !important;
+  }
+
+  html:not([data-mode="print"], [data-mode="scroll"]) .deck [data-s]:not(.is-on) {
+    visibility: hidden;
+  }
+
+  html[data-mode="scroll"] main.deck {
+    zoom: var(--deck-scale);
+    margin: 0 auto;
+    padding-bottom: max(0px, calc(100vh / var(--deck-scale) - var(--deck-height)));
+  }
+  html[data-mode="scroll"] .deck > :is([data-hidden], [data-off-route]):not([data-active]) { display: none !important; }
+  html[data-mode="scroll"] body { overflow-x: clip; }
+
+  main.deck > .slide[data-morph-out] {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .deck [data-morph-in] [data-s] { visibility: hidden; }
+  html[data-preview] .deck *, html[data-preview] .deck *::before, html[data-preview] .deck *::after { animation: none !important; transition: none !important; }
+  html[data-pointer-idle], html[data-pointer-idle] * { cursor: none !important; }
+
+  html[data-mode="edit"][data-steps="all"] .deck [data-s] {
+    visibility: visible;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-mode="present"]:not([data-preview]) .slide[data-active]:not([data-morph-in]) [data-s].is-on {
+    animation: deck-fade 220ms ease-out;
+  }
+
+  html[data-mode="present"]:not([data-preview]) .slide[data-active]:not([data-morph-in]) [data-fx="rise"].is-on {
+    animation-name: deck-rise;
+  }
+
+  html[data-mode="present"]:not([data-preview]) .slide[data-active]:not([data-morph-in]) [data-fx="zoom"].is-on {
+    animation-name: deck-zoom;
+  }
+
+  html[data-mode="present"]:not([data-preview]) .slide[data-active]:not([data-morph-in]) [data-fx="none"].is-on {
+    animation: none;
+  }
+}
+
+@keyframes deck-fade {
+  from { opacity: 0; }
+}
+
+@keyframes deck-rise {
+  from { opacity: 0; translate: 0 .3em; }
+}
+
+@keyframes deck-zoom {
+  from { opacity: 0; scale: .96; }
+}
+
+html[data-mode="print"] .deck > :is([data-hidden], [data-off-route]),
+html[data-mode="print"] .deck [data-print="hide"] {
+  display: none !important;
+}
+
+main.deck {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+@media print {
+  .deck > :is([data-hidden], [data-off-route]),
+  .deck [data-print="hide"] {
+    display: none !important;
+  }
+}
+
+.deck-view-toggle, .deck-loop-paused {
+  position: fixed;
+  right: .75rem;
+  bottom: .75rem;
+  z-index: 2;
+  padding: .35rem .65rem;
+  border: 1px solid #888;
+  border-radius: .35rem;
+  color: #25302f;
+  background: #fafafa;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.deck-loop-paused { right: auto; left: .75rem; }
+@media (hover: hover) {
+  .deck-view-toggle:not(:hover, :focus-visible) { opacity: 0; }
+}
+@media print {
+  .deck-view-toggle, .deck-loop-paused { display: none; }
+}

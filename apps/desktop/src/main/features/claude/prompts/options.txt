@@ -1,0 +1,3 @@
+# One independent visual or editorial direction.
+Create one alternative for the selected content. Direction: {{direction}}. 
+If a reference direction is supplied, develop that version further while trying this direction. Reference direction: {{detail}}

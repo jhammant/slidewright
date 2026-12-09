@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Weather log</title>
+<style>
+html,body,.reveal,.slides { margin:0; width:100%; height:100% }
+.slides > section { display:none; background:white; width:100%; height:100% }
+.slides > section.present { display:block }
+.fragment:not(.visible), aside.notes { visibility:hidden }
+</style></head><body>
+<div class="reveal"><div class="slides">
+  <section data-id='dawn'><h1>Dawn</h1><aside class="notes">Start outside.</aside></section>
+  <!-- leave this separator here -->
+  <section class='weather' title="sky > sea"><h1>High tide</h1>
+    <p class="fragment" data-fragment-index="3">Mist</p><p class="fragment" data-fragment-index="3">Drizzle</p>
+    <p class="fragment">Clear</p>
+  </section>
+</div></div>
+<script src="reveal-test-stand-in.js"></script>
+<script>Reveal.initialize({ width: 960, height: 700 });</script>
+</body></html>

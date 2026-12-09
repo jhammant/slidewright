@@ -1,0 +1,83 @@
+appId: app.slidewright.desktop
+productName: Slidewright
+asar: true
+npmRebuild: false
+directories:
+  output: release
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - '!node_modules/**'
+  - '!**/node_modules/@napi-rs/canvas*/**'
+  - '!**/node_modules/pdfjs-dist/**'
+extraResources:
+  - from: out/resources
+    to: slidewright
+    filter:
+      - runtime/**
+      - editor/**
+      - present/**
+      - speech/**
+      - pdf/**
+      - tour/**
+      - claude-guard.cjs
+  - from: node_modules/lucide-react/LICENSE
+    to: licenses/lucide-react.txt
+protocols:
+  - name: Slidewright deck link
+    schemes: [slidewright]
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  target:
+    - target: dir
+      arch: [arm64, x64]
+    - target: dmg
+      arch: [arm64, x64]
+  extendInfo:
+    NSMicrophoneUsageDescription: Slidewright listens while you review a deck by voice. Audio is transcribed on this Mac and never stored or sent.
+    UTImportedTypeDeclarations:
+      - UTTypeIdentifier: net.daringfireball.markdown
+        UTTypeDescription: Markdown document
+        UTTypeConformsTo: [public.plain-text]
+        UTTypeTagSpecification:
+          public.filename-extension: [md, markdown]
+          public.mime-type: text/markdown
+      - UTTypeIdentifier: org.openxmlformats.presentationml.presentation
+        UTTypeDescription: PowerPoint presentation
+        UTTypeConformsTo: [public.presentation]
+        UTTypeTagSpecification:
+          public.filename-extension: [pptx]
+          public.mime-type: application/vnd.openxmlformats-officedocument.presentationml.presentation
+    CFBundleDocumentTypes:
+      - CFBundleTypeName: Slidewright deck folder
+        CFBundleTypeRole: Editor
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [public.folder]
+      - CFBundleTypeName: HTML deck
+        CFBundleTypeRole: Editor
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [public.html]
+        CFBundleTypeExtensions: [html, htm]
+      - CFBundleTypeName: PowerPoint presentation
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [org.openxmlformats.presentationml.presentation]
+        CFBundleTypeExtensions: [pptx]
+      - CFBundleTypeName: PDF document
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [com.adobe.pdf]
+        CFBundleTypeExtensions: [pdf]
+      - CFBundleTypeName: Markdown outline
+        CFBundleTypeRole: Viewer
+        LSHandlerRank: Alternate
+        LSItemContentTypes: [net.daringfireball.markdown]
+        CFBundleTypeExtensions: [md, markdown]
+dmg:
+  artifactName: '${productName}-${version}-${arch}.${ext}'
+  sign: false

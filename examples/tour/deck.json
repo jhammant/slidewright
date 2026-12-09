@@ -1,0 +1,8 @@
+{
+  "format": "slidewright/1",
+  "title": "A tour of Slidewright",
+  "size": { "width": 1920, "height": 1080 },
+  "theme": "default",
+  "lang": "en",
+  "vars": { "audience": "your next meeting" }
+}

@@ -1,0 +1,2 @@
+# Propose a shorter route.
+Choose a {{detail}} minute cut of this talk. Return only a JSON object with a title and an omit array of objects containing id and reason. Choose visible slides whose omission keeps the central argument intact and explain each choice for the speaker. Leave all files untouched. The editor will apply the route membership for review.

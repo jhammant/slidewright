@@ -1,0 +1,114 @@
+<section class="slide title cover" data-id="welcome" data-title="A tour of Slidewright">
+  <h1 data-k="title">Slidewright</h1>
+  <p data-k="lede">An editor for slide decks written in HTML, with Claude built in.</p>
+  <p class="hint" data-k="hint" data-print="hide">This deck is your copy. Change anything in it.</p>
+  <img class="cover-art" data-k="art" src="assets/stack.svg" alt="Three slides stacked like sheets of paper">
+  <aside class="notes">
+    <p>This is the sample deck. Every slide shows one thing the editor does, and every slide is yours to edit.</p>
+    <p>Press Play to present: your notes, the next click and a timer appear in the presenter window.</p>
+  </aside>
+</section>
+
+<section class="slide" data-id="folder" data-title="A deck is a folder of web files">
+  <h2 data-k="heading">A deck is a folder of web files</h2>
+  <ul class="files" data-k="files">
+    <li><code>slides.html</code> holds the slides, in presenting order.</li>
+    <li><code>deck.json</code> holds the title, the slide size and the theme.</li>
+    <li><code>deck.css</code> and <code>assets/</code> hold this deck's own styling and pictures.</li>
+  </ul>
+  <p class="aside-line" data-k="point">Open it in any text editor, compare versions in git, or hand it to a coding agent.</p>
+  <aside class="notes">
+    <p>There is no project file and no export step. What you see in the folder is the deck.</p>
+  </aside>
+</section>
+
+<section class="slide two-col" data-id="edit" data-title="Edit it like a slide, keep it like code">
+  <h2 data-k="heading">Edit it like a slide, keep it like code</h2>
+  <div>
+    <h3 data-k="left-heading">On the slide</h3>
+    <p data-k="left-body">Double-click any text to retype it. Drag to move it. Pull a handle to resize it.</p>
+  </div>
+  <div>
+    <h3 data-k="right-heading">In the file</h3>
+    <p data-k="right-body">Each change is one small edit to <code>slides.html</code>. The slides you did not touch keep every character.</p>
+  </div>
+  <aside class="notes">
+    <p>Try it now: double-click the heading on this slide and change it, then press Cmd+Z.</p>
+  </aside>
+</section>
+
+<section class="slide section dark" data-id="arrange" data-morph data-title="Arrange">
+  <h2 data-k="heading">Arrange</h2>
+  <p data-k="lede">Reorder, duplicate, hide and delete slides in the navigator, or open the sorter to see the whole deck at once.</p>
+  <aside class="notes">
+    <p>Drag a thumbnail on the left. Cmd+D duplicates the selected slide.</p>
+  </aside>
+</section>
+
+<section class="slide" data-id="steps" data-title="Build a point one click at a time">
+  <h2 data-k="heading">Build a point one click at a time</h2>
+  <ol class="build" data-k="build">
+    <li data-s="1" data-fx="rise">The first click shows this line.</li>
+    <li data-s="2" data-fx="fade">The second click adds this one.</li>
+    <li data-s="3" data-fx="zoom">The third click finishes the list.</li>
+  </ol>
+  <p class="aside-line" data-k="cue" data-s="1" data-s-end="3" data-fx="none" data-print="hide">This line arrives on click 1 and leaves on click 3.</p>
+  <div class="meter" data-k="meter" aria-hidden="true"><span></span></div>
+  <aside class="notes">
+    <p>Three clicks on this slide. The Steps panel lists what appears on each one, and you can drag items between steps.</p>
+    <ul>
+      <li>Click 1: first line, plus a line that leaves again on click 3.</li>
+      <li>Click 2: second line.</li>
+      <li>Click 3: third line. The bar under the list is drawn by this deck's own script.</li>
+    </ul>
+  </aside>
+</section>
+
+<section class="slide big-number" data-id="one-slide" data-title="One slide changes when you edit one slide">
+  <p class="number" data-k="number">1</p>
+  <h2 data-k="heading">slide changes when you edit one slide</h2>
+  <p data-k="meaning">Moving, restyling or rewriting a slide leaves the rest of the file exactly as it was, so reviews stay short.</p>
+  <aside class="notes">
+    <p>This is the difference from exporting a deck out of another tool: there is nothing to regenerate.</p>
+  </aside>
+</section>
+
+<section class="slide image-right" data-id="claude" data-title="Ask Claude for the change">
+  <h2 data-k="heading">Ask Claude for the change</h2>
+  <p data-k="body">Select the deck, a few slides or one element, and say what you want. You see each slide before and after, then accept all of it, some of it or none.</p>
+  <img data-k="image" src="assets/review.svg" alt="A slide shown before and after a change, with accept and discard buttons">
+  <aside class="notes">
+    <p>Claude works on a copy of the deck. Nothing changes in your files until you accept, and accepting is one undo.</p>
+    <p>It uses your own Claude Code sign-in or your own API key.</p>
+  </aside>
+</section>
+
+<section class="slide" data-id="share" data-title="Present and share">
+  <h2 data-k="heading">Present and share</h2>
+  <ul data-k="ways">
+    <li data-s="1"><b>Present</b> in full screen, with a speaker view for notes and a timer.</li>
+    <li data-s="1"><b>PDF</b> with one page per slide and every step shown.</li>
+    <li data-s="1"><b>One HTML file</b> that opens in any browser, with nothing to install.</li>
+  </ul>
+  <aside class="notes">
+    <p>All three items share step 1, so they appear together on one click.</p>
+  </aside>
+</section>
+
+<section class="slide" data-id="hidden-example" data-title="A hidden slide" data-hidden>
+  <h2 data-k="heading">This slide is hidden</h2>
+  <p data-k="body">Hidden slides stay in the deck but are skipped when you present or export. Show it again from the Slide panel.</p>
+</section>
+
+<section class="slide quote dark" data-id="idea" data-title="The idea">
+  <blockquote data-k="quotation">The deck is the files. The app is a good way to change them.</blockquote>
+  <cite data-k="source">The idea behind Slidewright</cite>
+</section>
+
+<section class="slide title" data-id="next" data-title="Make the first one">
+  <h2 data-k="heading">Make the first one</h2>
+  <p data-k="lede">Choose File, then New Deck, and build the slides for <span data-var="audience">your next talk</span>.</p>
+  <aside class="notes">
+    <p>The words "your next meeting" on this slide come from deck.json. Change the value there and the slide follows.</p>
+  </aside>
+</section>

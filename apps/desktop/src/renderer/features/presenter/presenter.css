@@ -1,0 +1,56 @@
+.presenter {
+  height: 100dvh; box-sizing: border-box; overflow: hidden; display: grid;
+  grid-template-rows: auto minmax(0, 2.1fr) minmax(0, 1fr) auto auto; gap: clamp(8px, 1.4vh, 16px);
+  padding: clamp(10px, 1.6vw, 24px); color: var(--ink); background: var(--surface);
+}
+.presenter h1 { font-size: clamp(17px, 2vw, 22px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presenter h2 { font-size: 14px; }
+.pr-header, .pr-title, .pr-controls, .pr-row, .pr-card h2 { display: flex; gap: 12px; align-items: center; }
+.pr-header, .pr-row { justify-content: space-between; }
+.pr-title { min-width: 0; flex: 1; }
+.pr-title span, .pr-card h2 span, .pr-time label { font-size: 14px; font-weight: 400; color: var(--quiet); }
+.pr-clock { text-align: right; min-width: 7em; }
+.pr-clock time { font-size: 22px; font-variant-numeric: tabular-nums; }
+.pr-protection small, .pr-clock small { display: block; font-size: 12px; }
+.pr-previews, .pr-details { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(12px, 1.7vw, 24px); min-height: 0; }
+.pr-card, .pr-notes { display: grid; grid-template-rows: auto minmax(0,1fr); gap: 7px; min-height: 0; }
+.pr-card h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-card strong { font-size: 13px; color: light-dark(#865200,#ffcd75); }
+.pr-viewport, .pr-empty { display: grid; place-items: center; min-height: 0; background: var(--canvas); border-radius: 6px; }
+.pr-viewport { container-type: size; }
+.pr-slide { position: relative; max-width: 100%; max-height: 100%; }
+.pr-slide iframe, .pr-gesture { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.pr-slide iframe { pointer-events: none; }
+.pr-slide.live iframe { pointer-events: auto; }
+.pr-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pr-gesture { cursor: crosshair; touch-action: none; user-select: none; }
+.pr-gesture.pen { cursor: cell; }
+.pr-empty { color: var(--quiet); font-size: 20px; }
+.pr-notes, .pr-time { border-top: 1px solid var(--line); padding-top: 10px; }
+.pr-note-text { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.pr-note-size { margin-left: auto; white-space: nowrap; }
+.pr-note-size button + button, .pr-time button + button { margin-left: 5px; }
+.pr-steps { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--quiet); }
+.pr-steps i { width: 6px; height: 6px; border: 1px solid var(--quiet); border-radius: 50%; }
+.pr-steps i[data-on=true] { background: var(--accent); }
+.pr-time input { width: 4.5em; }
+.pr-time > time { display: block; font-size: clamp(28px, 5.5vh, 54px); font-weight: 550; font-variant-numeric: tabular-nums; }
+.pr-time time[data-colour=amber] { color: light-dark(#865200,#ffce74); }
+.pr-time time[data-colour=red] { color: light-dark(#a42725,#ff8888); }
+.pr-controls { gap: 7px; }
+.pr-controls button, .pr-controls select { min-height: 36px; padding-inline: 15px; }
+.pr-end { margin-left: auto; }
+.pr-strip { display: flex; overflow-x: auto; gap: 7px; padding: 3px 2px; }
+.pr-strip button { flex: 0 0 104px; min-width: 0; text-align: left; background: transparent; border: 2px solid transparent; padding: 3px; }
+.pr-strip button[aria-current] { border-color: var(--accent); }
+.pr-strip button span { display: block; height: clamp(38px, 6vh, 60px); background: var(--canvas); border-radius: 6px; }
+.pr-strip img { width: 100%; height: 100%; object-fit: contain; }
+.pr-strip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-phone { max-width: calc(100vw - 48px); }
+.pr-phone footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.pr-phone .check { display: block; margin: 14px 0 4px; }
+.pr-phone summary { cursor: pointer; }
+.pr-phone-help, .pr-phone small { color: var(--quiet); }
+.pr-code { display: grid; justify-items: center; gap: 6px; margin: 12px 0; }
+.pr-code canvas { max-width: 100%; height: auto; }
+.pr-code code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }

@@ -1,0 +1,2 @@
+# Draw a diagram or chart.
+Draw the requested visual using accessible inline SVG or HTML and CSS. Read the theme CSS variables and use them for colours. For pasted rows of data, draw a plain SVG chart with labels and units, preserving every value. Use no external service or chart library. {{detail}}

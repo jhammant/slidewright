@@ -1,0 +1,2 @@
+# Fit the talk to a duration.
+Cut the talk to {{detail}} minutes. Keep the central argument and adjust its spoken notes.

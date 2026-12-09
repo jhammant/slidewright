@@ -1,0 +1,3 @@
+# Fix one or several related findings in one proposal.
+Resolve these review findings in their named slides with the smallest effective edits.
+{{detail}}

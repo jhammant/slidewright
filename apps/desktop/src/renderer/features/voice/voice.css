@@ -1,0 +1,26 @@
+.voice-panel { padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.voice-panel h2 { margin: 0; font-size: 13px; }
+.voice-panel h3 { margin: 8px 0 4px; font-size: 11px; font-weight: 600; color: var(--quiet); }
+.voice-privacy, .voice-hint, .voice-skipped { margin: 0; font-size: 11px; color: var(--quiet); }
+.voice-status { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.voice-status span:first-of-type { flex: 1; }
+.voice-status meter { width: 56px; height: 8px; }
+.voice-status meter::-webkit-meter-optimum-value { transition: inline-size .2s linear; }
+.voice-elapsed { font-variant-numeric: tabular-nums; color: var(--quiet); }
+.voice-transcript { max-height: 40vh; overflow-y: auto; user-select: text; overflow-wrap: anywhere; }
+.voice-transcript p, .voice-notes p { margin: 0 0 6px; line-height: 1.5; }
+.voice-partial { color: var(--quiet); }
+.voice-chip { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; margin: 0 2px; border: 0; border-radius: 9px;
+  background: var(--accent); color: white; font: 600 10px/18px system-ui, sans-serif; vertical-align: 1px; cursor: pointer; }
+.voice-type input { width: 100%; padding: 7px 9px; box-sizing: border-box; }
+.voice-problem, .voice-confirm, .voice-draft { padding: 10px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; }
+.voice-problem p, .voice-confirm p, .voice-draft p { margin: 0; }
+.voice-draft { margin: 0 0 4px; }
+.voice-note { border-top: 1px solid var(--line); padding: 8px 0; display: grid; gap: 6px; }
+.voice-note textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 7px; }
+.voice-pins { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 11px; }
+.voice-pins li { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.voice-pins span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-remove { border: 0; background: none; padding: 0 4px; font-size: 14px; line-height: 1; color: var(--quiet); cursor: pointer; }
+.voice-outcomes { font-size: 12px; }
+.voice-outcomes ul { margin: 4px 0 0; padding-left: 16px; }

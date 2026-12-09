@@ -1,0 +1,86 @@
+.deck .slide.cover {
+  padding-right: 45%;
+}
+.deck .cover-map {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 39%;
+  height: 100%;
+  object-fit: cover;
+}
+.deck .cover .controls {
+  font-size: var(--small-size);
+  margin-top: var(--space);
+}
+.deck .slide.cover::after { right: auto; left: var(--gutter); }
+
+.deck .slide.image-full > .inset-map {
+  inset: 5% 4% auto auto;
+  width: 13%;
+  height: 33.3333%;
+  border-radius: 12px;
+}
+
+.deck .file-list { max-width: none; }
+.deck code, .deck kbd {
+  font: .84em ui-monospace, monospace;
+  color: var(--accent);
+}
+
+.deck .route {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  max-width: none;
+  width: 100%;
+  margin: var(--gutter) 0 var(--space);
+  padding: 0;
+  list-style: none;
+}
+.deck .route::before, .deck .route::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--rule);
+  background: var(--muted);
+}
+.deck .route::after {
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.deck .crossing-traced .route::after { transform: scaleX(1); }
+.deck .route li {
+  margin: 0;
+  padding-top: var(--space);
+  font-weight: 620;
+}
+.deck .route li::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.deck .route li:last-child::before { right: 0; }
+.deck .directions { display: grid; }
+.deck .directions p { grid-area: 1 / 1; }
+
+/* Ended cues also have room in the handout and the editor's all-steps view. */
+html:is([data-mode="print"], [data-mode="scroll"], [data-mode="edit"][data-steps="all"]) .directions {
+  display: block;
+}
+html:is([data-mode="print"], [data-mode="scroll"], [data-mode="edit"][data-steps="all"]) .route::after {
+  transform: scaleX(1);
+}
+@media print {
+  .deck .directions { display: block; }
+  .deck .route::after { transform: scaleX(1); }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-mode="present"] .route::after { transition: transform 420ms ease-out; }
+}

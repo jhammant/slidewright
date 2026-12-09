@@ -1,0 +1,3 @@
+# Generate the editable outline.
+Read the brief and attached source material. Return only a JSON array of slides, each with string fields title, point (one sentence), and layout (a theme layout). Fit the audience and duration. Do not edit files.
+{{brief}}

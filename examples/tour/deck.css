@@ -1,0 +1,44 @@
+/* Styles for the tour deck only. The default theme does the rest. */
+.deck code {
+  font: .86em ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--accent);
+}
+
+.deck .slide.cover { padding-right: 46%; }
+.deck .slide.cover::after { right: auto; left: var(--gutter); }
+.deck .cover-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 42%;
+  height: 100%;
+  object-fit: cover;
+}
+.deck .hint {
+  margin-top: var(--space);
+  font-size: var(--small-size);
+  color: var(--muted);
+}
+
+.deck .files { max-width: none; }
+.deck .aside-line { color: var(--muted); }
+
+.deck .build { max-width: none; }
+
+/* A bar under the list. deck.js sets --progress from the slide's current step. */
+.deck .meter {
+  width: 100%;
+  height: 10px;
+  margin-top: auto;
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+}
+.deck .meter > span {
+  display: block;
+  height: 100%;
+  width: calc(var(--progress, 0) * 100%);
+  background: var(--accent);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-mode="present"] .meter > span { transition: width 380ms ease-out; }
+}
+html:is([data-mode="print"], [data-mode="scroll"], [data-mode="edit"][data-steps="all"]) .meter > span { width: 100%; }
+@media print { .deck .meter > span { width: 100%; } }

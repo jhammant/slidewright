@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Low water at Salt Reed Inlet</title>
+  <desc id="desc">A band of pale sky over a tidal channel. Wooden piles follow its turn toward the open water.</desc>
+  <rect width="1600" height="900" fill="#dae5e4"/>
+  <circle cx="1180" cy="170" r="56" fill="#f3f5ef"/>
+  <path d="M0 271 Q155 230 310 262T640 265 Q795 219 958 251T1250 248 Q1440 198 1600 235V351H0Z" fill="#aabab6"/>
+  <path d="M0 303 Q196 264 359 288T724 281 Q825 260 956 276T1305 260 Q1459 239 1600 253V368H0Z" fill="#879b97"/>
+  <path d="M0 312 Q340 298 600 314T1090 295 Q1415 273 1600 285V900H0Z" fill="#b8cfce"/>
+  <path d="M0 319 Q281 308 552 328Q761 346 721 368Q650 396 289 423Q120 443 0 471Z" fill="#647c76"/>
+  <path d="M1600 309Q1297 308 1126 335Q970 361 1064 380Q1163 399 1460 422Q1562 431 1600 448Z" fill="#94a7a0"/>
+  <path d="M0 478Q111 456 298 445Q805 407 959 419Q1050 431 872 470Q513 544 198 649Q84 688 0 730Z" fill="#91a59c"/>
+  <path d="M0 737Q245 611 653 525Q930 470 1085 476Q1210 480 1127 526Q1005 583 824 618Q572 668 445 719Q299 781 328 900H0Z" fill="#6a837a"/>
+  <path d="M1600 601Q1468 568 1377 580Q1292 598 1226 658Q1130 743 894 791Q732 827 659 900H1600Z" fill="#83988b"/>
+  <path d="M1600 653Q1460 597 1370 637Q1312 661 1252 713Q1132 816 939 868L848 900H1600Z" fill="#5f796f"/>
+  <g fill="none" stroke="#e4eeea" stroke-linecap="round">
+    <path d="M172 330q83-3 173 3m478 7 92-3m284-24 70-3M747 385q109-12 186-10m228 28 142 9m-804 22 110-8m-188 12 43-4m589 16q98 1 173 11m-88 73q113-25 207-15m-415 95 82-25m-233 62 103-30m-236 70 46-15m-97 31 24-8" stroke-width="3"/>
+    <path d="M408 764q128-72 242-94m-47 50q71-31 132-43m199-77 67-23m192-62q131-27 224-3m-560-70 69-9" stroke-width="5"/>
+  </g>
+  <g fill="#425b56">
+    <path d="M1199 801l8-197 19-5 2 201q-14 11-29 1Z"/>
+    <path d="M1125 705l4-136 14-3 1 137q-9 7-19 2Z"/>
+    <path d="M1079 628l2-92 10-3 2 94q-7 4-14 1Z"/>
+    <path d="M1054 563l0-64 9-1 2 63Z"/>
+    <path d="M1050 512l1-45 6-1 1 45Z"/>
+    <path d="M1064 467v-31l5-1 1 31Z"/>
+    <path d="M1087 433v-21h4v21Z"/>
+  </g>
+  <path d="M1206 624l1-20 19-5 1 19Z" fill="#006c70"/>
+  <g fill="none" stroke="#c2d1c6" stroke-width="3" stroke-linecap="round">
+    <path d="M1209 791l5-140m-77 44 1-106m-53 23 1-62m-26 7-1-44"/>
+  </g>
+  <g fill="none" stroke="#516963" stroke-width="3" stroke-linecap="round">
+    <path d="M824 185q9-5 18 3 5-12 15-13m64 21q8-3 14 4 7-9 15-9m-70-32q7-2 11 3 5-6 12-7"/>
+  </g>
+</svg>
