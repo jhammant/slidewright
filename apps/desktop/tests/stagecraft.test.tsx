@@ -10,7 +10,7 @@ import { FormatPanel } from '../src/renderer/panels/format/FormatPanel'
 import { StepsPanel } from '../src/renderer/panels/steps/StepsPanel'
 import { LensChip } from '../src/renderer/features/lens/LensChip'
 import { lensIndex, lensLayer, lensTargets } from '../src/renderer/features/lens/lens'
-import { frameable, tiltOf } from '../src/renderer/features/frames/FramePanel'
+import { frameable, receiveFrame, tiltOf } from '../src/renderer/features/frames/FramePanel'
 import { focusAttribute, softens } from '../src/renderer/features/focus/focus'
 import { choose, initial, receive, useEditor } from '../src/renderer/store'
 import { connectAgent } from '../src/renderer/agent'
@@ -117,7 +117,7 @@ it('changes the lens size, shape and target from the Format tab and offers its c
   expect(sent.at(-1)).toEqual({ type: 'select', ref: null })
 })
 
-it('frames and tilts an image with a preview while dragging and resets the tilt', async () => {
+it('frames and tilts an image with a preview while dragging, resets the tilt and takes the frame off', async () => {
   // Arrange
   const { session, sent, select } = await sample('tide-table')
   const map = { slide: 'tide-table', k: 'map' }
@@ -126,6 +126,9 @@ it('frames and tilts an image with a preview while dragging and resets the tilt'
 
   // Act
   fireEvent.change(screen.getByRole('combobox', { name: 'Frame' }), { target: { value: 'browser' } })
+  const request = sent.at(-1)
+  // The canvas measures the device-shaped box and answers.
+  act(() => receiveFrame({ type: 'frameCommit', ref: map, frame: 'browser', width: 700, height: 802, offset: { x: -40, y: 0 } }))
   await waitFor(() => expect(session.doc.element(map)?.attrs['data-frame']).toBe('browser'))
   const tilt = screen.getByRole('slider', { name: 'Tilt left-right' })
   fireEvent.change(tilt, { target: { value: '-14' } })
@@ -134,9 +137,14 @@ it('frames and tilts an image with a preview while dragging and resets the tilt'
   await waitFor(() => expect(session.doc.element(map)?.style['--tilt-x']).toBe('-14deg'))
   fireEvent.click(screen.getByRole('button', { name: 'Reset tilt' }))
 
-  // Assert
-  expect(preview).toMatchObject({ type: 'previewStyle', props: { '--tilt-x': '-14deg' } })
   await waitFor(() => expect(session.doc.element(map)?.style).not.toHaveProperty('--tilt-x'))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Frame' }), { target: { value: '' } })
+
+  // Assert
+  expect(request).toMatchObject({ type: 'frameShape', ref: map, frame: 'browser' })
+  expect(preview).toMatchObject({ type: 'previewStyle', props: { '--tilt-x': '-14deg' } })
+  await waitFor(() => expect(session.doc.element(map)?.attrs).not.toHaveProperty('data-frame'))
+  expect(session.doc.element(map)?.style).toEqual({})
   expect(screen.queryByRole('region', { name: 'Lens layer' })).toBeNull()
 })
 

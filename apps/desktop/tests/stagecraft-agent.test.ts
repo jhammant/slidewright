@@ -73,3 +73,19 @@ it('measures a tilted element without its tilt and leaves its style attribute ex
   expect(transforms).toEqual(['none'])
   expect(img.getAttribute('style')).toBe(before)
 })
+
+it('keeps the system accent on the selection outline when it is drawn again', () => {
+  // Arrange
+  send({ type: 'accent', color: '#aa3300' })
+  const box = document.querySelector<HTMLElement>('[data-editor-selection]')!
+
+  // Act
+  send({ type: 'select', ref: { slide: 'a', k: 'title' } })
+  send({ type: 'select', ref: { slide: 'a', k: 'app' } })
+  send({ type: 'select', ref: { slide: 'a', k: 'title' } })
+
+  // Assert: the colour a browser draws, as happy-dom leaves currentcolor unresolved
+  const style = getComputedStyle(box)
+  const drawn = /^currentcolor$/i.test(style.borderTopColor) ? style.color : style.borderTopColor
+  expect(drawn).toMatch(/^(#aa3300|rgb\(170, 51, 0\))$/i)
+})

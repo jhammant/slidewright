@@ -115,6 +115,15 @@ export function lintSlides(source: string, routes?: DeckRoute[], embeds?: string
       }
       const frame = attr(el, 'data-frame')
       if (frame !== undefined && !frames.has(frame)) report('bad-frame', 'data-frame is "laptop", "phone" or "browser"', el, 'data-frame', 'warning')
+      if (frame === 'laptop' || frame === 'phone') {
+        // Only inline pixel sizes are known without a layout: enough for what the Format panel writes.
+        const size = (name: string) => Number(new RegExp('(?:^|;)\\s*' + name + '\\s*:\\s*(\\d+(?:\\.\\d+)?)px', 'i').exec(attr(el, 'style') ?? '')?.[1] ?? NaN)
+        const [width, height] = [size('width'), size('height')]
+        if (frame === 'laptop' ? height > width : width > height) {
+          report('frame-shape', frame === 'laptop' ? 'This laptop frame is taller than it is wide. Choose Laptop in the Format panel to give it a laptop shape.'
+            : 'This phone frame is wider than it is tall. Choose Phone in the Format panel to give it a phone shape.', el, 'style', 'warning')
+        }
+      }
       for (const [, axis, value] of (attr(el, 'style') ?? '').matchAll(/--tilt-([xy])\s*:\s*([^;]*)/g)) {
         const degrees = /^(-?\d+(?:\.\d+)?)deg$/.exec(value!.trim())?.[1]
         if (degrees === undefined || Math.abs(Number(degrees)) > 30) {

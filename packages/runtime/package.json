@@ -1,6 +1,6 @@
 {
   "name": "@slidewright/runtime",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "license": "MIT",
   "files": [
@@ -9,9 +9,11 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:browsers": "pnpm --filter slidewright build && node test/browsers/exported-deck.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "happy-dom": "^21.0.4"
   }
 }

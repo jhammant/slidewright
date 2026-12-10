@@ -219,3 +219,30 @@ it('sizes device frames in hundredths of the element width', () => {
   expect(doc.querySelector<HTMLElement>('[data-frame]')!.style.getPropertyValue('--frame-unit')).toBe('6.4px')
   expect(doc.querySelector<HTMLElement>('div')!.style.getPropertyValue('--frame-unit')).toBe('19.2px')
 })
+
+it('looks at a tilt from 1.6 times the element mean size, so wide and tall devices turn alike', () => {
+  // Arrange
+  const { win, doc, boot } = page(`<section class="slide" data-id="demo">
+    <img data-frame="laptop" src="app.png" alt="App"><div style="--tilt-x: 12deg">Tilted</div></section>`)
+  Object.defineProperty(win.HTMLElement.prototype, 'offsetHeight', { configurable: true,
+    get(this: HTMLElement) { return this.matches('[data-frame]') ? 360 : 0 } })
+
+  // Act
+  boot()
+
+  // Assert
+  expect(doc.querySelector<HTMLElement>('[data-frame]')!.style.getPropertyValue('--frame-depth')).toBe('768px')
+  expect(doc.querySelector<HTMLElement>('div')!.style.getPropertyValue('--frame-depth')).toBe('')
+})
+
+it('watches the border box of each frame, which its own bezel cannot resize', () => {
+  // Arrange
+  const { win, boot } = page(`<section class="slide" data-id="demo"><img data-frame="laptop" src="app.png" alt="App"></section>`)
+  const observe = vi.spyOn(win.ResizeObserver.prototype, 'observe')
+
+  // Act
+  boot()
+
+  // Assert
+  expect(observe).toHaveBeenCalledWith(expect.anything(), { box: 'border-box' })
+})

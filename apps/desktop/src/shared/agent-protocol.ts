@@ -29,6 +29,9 @@ export interface Layer {
 /** A voice review pin, drawn as a numbered badge on its slide. */
 export interface PinMark { n: number; slide: string; ref?: ElementRef; point: { x: number; y: number } }
 
+export const forwardedPointers = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'dblclick', 'contextmenu'] as const
+export type ForwardedPointer = typeof forwardedPointers[number]
+
 export type ToAgent =
   | { type: 'pointing'; value: boolean }
   | { type: 'pins'; pins: PinMark[]; focus?: number }
@@ -51,6 +54,11 @@ export type ToAgent =
   | { type: 'highlight'; refs: ElementRef[] }
   | { type: 'dropTarget'; x: number; y: number; token: number }
   | { type: 'previewStyle'; ref: ElementRef; props: Record<string, string | null> }
+  /** A pointer event the editor received for the preview (see renderer/stage-input), in the preview's coordinates. */
+  | { type: 'pointer'; event: ForwardedPointer; x: number; y: number; pointer: number; button: number; buttons: number; detail: number;
+      shift: boolean; alt: boolean; ctrl: boolean; meta: boolean }
+  /** Measure the device-shaped box for an element (the agent answers with frameCommit). */
+  | { type: 'frameShape'; ref: ElementRef; frame: string }
 
 export type FromAgent =
   | { type: 'pin'; ref: ElementRef | null; tag?: string; label: string; point: { x: number; y: number } }
@@ -68,6 +76,7 @@ export type FromAgent =
   | { type: 'key'; key: string; mod: boolean; shift: boolean }
   | { type: 'fileDrag' }
   | { type: 'dropTarget'; ref: ElementRef | null; token: number }
+  | { type: 'frameCommit'; ref: ElementRef; frame: string; width: number; height: number; offset: { x: number; y: number } }
   | GeometryCommit
 
 export type GeometryCommit =

@@ -52,6 +52,23 @@ export function layoutRect(el: Element) {
   return rect
 }
 
+/** The corners of a tilted element as drawn, in screen pixels from the top left of its untilted layout box. */
+export function tiltedCorners(el: Element) {
+  if (!(el instanceof HTMLElement) || !el.offsetWidth || !el.matches('[data-frame], [style*="--tilt-"]')) return
+  const css = getComputedStyle(el)
+  if (css.transform === 'none') return
+  const matrix = new DOMMatrix(css.transform)
+  const scale = layoutRect(el).width / el.offsetWidth
+  const [ox = 0, oy = 0] = css.transformOrigin.split(' ').map(parseFloat)
+  const flat = [[0, 0], [el.offsetWidth, 0], [el.offsetWidth, el.offsetHeight], [0, el.offsetHeight]]
+  const corners = flat.map(([x = 0, y = 0]) => {
+    const p = matrix.transformPoint(new DOMPoint(x - ox, y - oy))
+    return { x: (p.x / p.w + ox) * scale, y: (p.y / p.w + oy) * scale }
+  })
+  // A frame's perspective alone moves nothing: only a turned element is outlined as drawn.
+  return corners.some((p, i) => Math.hypot(p.x - flat[i]![0]! * scale, p.y - flat[i]![1]! * scale) > .5) ? corners : undefined
+}
+
 /** Interactive blocks and web embeds are selected whole. Their insides are never edited on the canvas. */
 export const blockSelector = '[data-block], iframe[data-embed]'
 

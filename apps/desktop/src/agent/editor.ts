@@ -1,10 +1,11 @@
 import type { ElementRef } from '@slidewright/core'
-import type { FromAgent, ToAgent } from '../shared/agent-protocol'
-import { capabilities, cleanInline, editable, layoutRect, originalAttributes, patchSlides, refFor, resolveRef, trying } from './dom'
+import { forwardedPointers, type FromAgent, type ToAgent } from '../shared/agent-protocol'
+import { capabilities, cleanInline, editable, layoutRect, originalAttributes, patchSlides, refFor, resolveRef, tiltedCorners, trying } from './dom'
 import { describe, needsInlineBox, offsetOf, setOffset } from './inspect'
 import { bounds } from './geometry'
 import { clickTarget, contentRoot, groupMembers, isLayer, layerTree, onCanvas, selectMembers } from './selection'
 import { manipulate } from './manipulate'
+import { shapeFrame } from './frame-shape'
 import { pointing } from './pointing'
 
 export function startAgent(origin: string, main: HTMLElement) {
@@ -20,7 +21,15 @@ export function startAgent(origin: string, main: HTMLElement) {
   document.body.append(layer)
   function outline(solid: boolean) {
     const el = document.createElement('div')
-    el.style.cssText = 'display:none;position:absolute;box-sizing:border-box;border:2px ' + (solid ? 'solid' : 'dashed') + ' #3976c5'
+    el.style.cssText = 'display:none;position:absolute;box-sizing:border-box;color:#3976c5;border:2px ' + (solid ? 'solid' : 'dashed') + ' currentcolor'
+    // A tilted element is outlined as drawn; the box and its handles stay on the untilted rectangle that resizing changes.
+    const shape = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    shape.dataset.tiltOutline = ''
+    shape.style.cssText = 'display:none;position:absolute;left:-2px;top:-2px;width:1px;height:1px;overflow:visible'
+    const edge = document.createElementNS('http://www.w3.org/2000/svg', 'polygon')
+    edge.setAttribute('style', 'fill:none;stroke:currentcolor;stroke-width:2;stroke-linejoin:round' + (solid ? '' : ';stroke-dasharray:6 4'))
+    shape.append(edge)
+    el.append(shape)
     layer.append(el)
     return el
   }
@@ -67,6 +76,11 @@ export function startAgent(origin: string, main: HTMLElement) {
     const { x, y, width, height } = bounds(boxes.map(layoutRect))
     if (box === selectionBox) grip.style.bottom = y < 19 ? 'calc(100% - 19px)' : '100%'
     Object.assign(box.style, { display: 'block', left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' })
+    const corners = boxes.length === 1 ? tiltedCorners(boxes[0]!) : undefined
+    const shape = box.querySelector<SVGSVGElement>('[data-tilt-outline]')!
+    shape.style.display = corners ? 'block' : 'none'
+    shape.firstElementChild!.setAttribute('points', corners?.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ') ?? '')
+    box.style.borderColor = corners ? 'transparent' : 'currentcolor'
   }
   function pick(els: Element[], toggle = false, fromLayers = false) {
     clearPreview()
@@ -269,6 +283,12 @@ export function startAgent(origin: string, main: HTMLElement) {
   }
   function redraw() { draw(selectionBox, selected); draw(hoverBox, hovering === selected ? null : hovering); voice.draw() }
   window.addEventListener('resize', () => requestAnimationFrame(redraw))
+  // The runtime sizes a frame and its tilt depth after layout, so an outline drawn before then is drawn again.
+  let reframe = 0
+  new MutationObserver(records => {
+    if (reframe || !records.some(r => r.target instanceof Element && r.target.matches('[data-frame], [style*="--tilt-"]'))) return
+    reframe = requestAnimationFrame(() => { reframe = 0; if (!gesture.active) redraw() })
+  }).observe(main, { subtree: true, attributes: true, attributeFilter: ['style'] })
   void document.fonts?.ready.then(redraw)
   main.addEventListener('load', redraw, true)
   window.addEventListener('message', (e: MessageEvent<ToAgent>) => {
@@ -277,7 +297,7 @@ export function startAgent(origin: string, main: HTMLElement) {
     switch (msg.type) {
       case 'accent':
         if (/^#[a-f0-9]{6}$/i.test(msg.color)) {
-          selectionBox.style.borderColor = hoverBox.style.borderColor = grip.style.backgroundColor = msg.color
+          selectionBox.style.color = hoverBox.style.color = grip.style.backgroundColor = msg.color
           voice.accent(msg.color)
         }
         break
@@ -338,6 +358,12 @@ export function startAgent(origin: string, main: HTMLElement) {
         draw(selectionBox, selected)
         break
       }
+      case 'frameShape': {
+        const el = resolveRef(main, msg.ref)
+        const ref = el && refFor(el)
+        if (ref && (el instanceof HTMLElement || el instanceof SVGElement) && el.closest('section.slide')) post(shapeFrame(el, ref, msg.frame, main))
+        break
+      }
       case 'dropTarget': {
         let el = document.elementsFromPoint(msg.x, msg.y).find(node => main.contains(node)) ?? null
         while (el && main.contains(el) && !el.matches('section.slide')) {
@@ -383,6 +409,18 @@ export function startAgent(origin: string, main: HTMLElement) {
       case 'selectRefs': pick(msg.refs.flatMap(ref => resolveRef(main, ref) ?? []), msg.toggle, msg.fromLayers); break
       case 'select': select(msg.ref ? resolveRef(main, msg.ref) ?? null : null); break
       case 'beginTextEdit': begin(resolveRef(main, msg.ref)); break
+      case 'pointer': {
+        // The editor forwards a pointer event the browser delivered to it before this frame took input. Replay it
+        // where it would have landed, so the usual handlers select, hover, drag or edit as for a direct one.
+        if (!forwardedPointers.includes(msg.event) || ![msg.x, msg.y].every(Number.isFinite)) break
+        const init = { bubbles: true, cancelable: true, composed: true, view: window, clientX: msg.x, clientY: msg.y,
+          button: msg.button, buttons: msg.buttons, detail: msg.detail, shiftKey: msg.shift, altKey: msg.alt, ctrlKey: msg.ctrl, metaKey: msg.meta }
+        const at = document.elementFromPoint(msg.x, msg.y) ?? document.documentElement
+        at.dispatchEvent(msg.event.startsWith('pointer')
+          ? new PointerEvent(msg.event, { ...init, pointerId: msg.pointer, pointerType: 'mouse', isPrimary: true })
+          : new MouseEvent(msg.event, init))
+        break
+      }
     }
   })
   document.addEventListener('dragover', e => {

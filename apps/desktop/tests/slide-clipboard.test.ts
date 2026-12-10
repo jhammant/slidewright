@@ -1,6 +1,6 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { DeckSession } from '../src/main/session'
 import { copySlides } from '../src/main/slide-clipboard'
@@ -158,4 +158,77 @@ it('remaps group links in both directions, keeping builds, external links, and r
   expect(target.doc.slideHtml('welcome-3')).toBe(b.replace('data-id=welcome', 'data-id=welcome-3'))
   await target.travel(false)
   expect(target.doc.source).toBe(before)
+})
+
+async function write(session: DeckSession, files: Record<string, string>) {
+  for (const [path, text] of Object.entries(files)) {
+    await mkdir(dirname(join(session.dir, path)), { recursive: true })
+    await writeFile(join(session.dir, path), text)
+  }
+}
+const missing = { code: 'ENOENT' }
+
+it('brings the fonts, images and stylesheets a slide’s stylesheet pulls in, renaming clashes, and undo removes them', async () => {
+  const html = '<section class="slide" data-id="type"><style>@import "assets/css/type.css";</style><h1 class="walk">Walk</h1></section>'
+  const type = '@import url(more.css);\n@font-face { font-family: Walk; src: url("../fonts/walk.woff2") format("woff2") }\n' +
+    '.walk { background: url(../../theme/hills.png#top) }\n'
+  await write(source, { 'assets/css/type.css': type, 'assets/css/more.css': '.walk { color: teal }',
+    'assets/fonts/walk.woff2': 'source font', 'theme/hills.png': 'hills', 'assets/fonts/unused.woff2': 'unused' })
+  await write(target, { 'assets/walk.woff2': 'target font' })
+  await source.insert([html], 0, 'Add type')
+  const copy = await source.copy(['type'])
+  const before = target.doc.source
+
+  await target.paste(copy, 0)
+  await target.flush()
+
+  const read = (path: string) => readFile(join(target.dir, path), 'utf8')
+  expect(target.doc.slideHtml('type')).toBe(html.replace('assets/css/type.css', 'assets/type.css'))
+  expect(await read('assets/type.css')).toBe(type.replace('../fonts/walk.woff2', 'walk-2.woff2').replace('../../theme/hills.png', 'hills.png'))
+  expect(await read('assets/more.css')).toBe('.walk { color: teal }')
+  expect(await read('assets/walk-2.woff2')).toBe('source font')
+  expect(await read('assets/walk.woff2')).toBe('target font')
+  expect(await read('assets/hills.png')).toBe('hills')
+  await expect(read('assets/unused.woff2')).rejects.toMatchObject(missing)
+  await target.travel(false)
+  await target.flush()
+  expect(target.doc.source).toBe(before)
+  for (const path of ['assets/type.css', 'assets/more.css', 'assets/walk-2.woff2', 'assets/hills.png']) await expect(read(path)).rejects.toMatchObject(missing)
+  expect(await read('assets/walk.woff2')).toBe('target font')
+})
+
+it('keeps a stylesheet’s links when pasting into the same deck and follows an import cycle once', async () => {
+  const html = '<section class="slide" data-id="loop"><link rel="stylesheet" href="assets/a.css"><p>Loop</p></section>'
+  await write(source, { 'assets/a.css': '@import "b.css"; p { background: url(map.svg) }', 'assets/b.css': '@import "a.css";' })
+  await source.insert([html], 0, 'Add loop')
+  const copy = { ...await source.copy(['loop']), source: source.id }
+
+  const [id] = await source.paste(copy, 1)
+  await source.flush()
+
+  expect([...copy.assets.keys()].sort()).toEqual(['assets/a.css', 'assets/b.css', 'assets/map.svg'])
+  expect(source.doc.slideHtml(id!)).toBe(html.replace('data-id="loop"', 'data-id="' + id + '"'))
+  await expect(readFile(join(source.dir, 'assets/a-2.css'))).rejects.toMatchObject(missing)
+})
+
+it('rewrites a block stylesheet’s links to renamed fonts and images', async () => {
+  const html = '<section class="slide" data-id="glow"><div data-block="glow" data-k="glow">Glow</div></section>'
+  const css = '@font-face { font-family: Glow; src: url(../assets/glow.woff2) }\n.glow { background: url("../assets/glow.png") }\n'
+  await write(source, { 'blocks/glow.js': 'deck.block("glow", () => {})', 'blocks/glow.css': css,
+    'assets/glow.woff2': 'source font', 'assets/glow.png': 'glow' })
+  await write(target, { 'assets/glow.woff2': 'target font' })
+  await source.insert([html], 0, 'Add glow')
+  const copy = await source.copy(['glow'])
+
+  await target.paste(copy, 0)
+  await target.flush()
+
+  const read = (path: string) => readFile(join(target.dir, path), 'utf8')
+  expect(target.doc.slideHtml('glow')).toBe(html)
+  expect(await read('blocks/glow.css')).toBe(css.replace('glow.woff2', 'glow-2.woff2'))
+  expect(await read('assets/glow-2.woff2')).toBe('source font')
+  expect(await read('assets/glow.png')).toBe('glow')
+  await target.travel(false)
+  await target.flush()
+  for (const path of ['blocks/glow.css', 'blocks/glow.js', 'assets/glow-2.woff2', 'assets/glow.png']) await expect(read(path)).rejects.toMatchObject(missing)
 })

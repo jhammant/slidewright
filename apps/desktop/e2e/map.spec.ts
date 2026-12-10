@@ -58,6 +58,10 @@ test('flies across the map while presenting, shows the whole talk with M and re-
   expect(await mapShown(stage)).toEqual({ allInView: true,
     ids: ['welcome', 'inlet', 'folder', 'readers', 'crossing', 'landmarks', 'three-cues', 'field-copy', 'tide-table', 'field-note'] })
   await expect(stage.locator('.deck-map-label')).toHaveText('Map · All slides — 3 of 10: A deck fits in a folder')
+  // Slides already shown are a little dimmer, never greyed out.
+  await expect(stage.locator('[data-id="welcome"]')).toHaveAttribute('data-visited', '')
+  await expect(stage.locator('[data-id="welcome"]')).toHaveCSS('opacity', '0.88')
+  await expect(stage.locator('[data-id="readers"]')).toHaveCSS('opacity', '1')
   await stage.keyboard.press('ArrowRight')
   await expect(stage.locator('.deck-map-label')).toHaveText('Map · All slides — 4 of 10: One stop, two audiences')
   await stage.keyboard.press('Enter')

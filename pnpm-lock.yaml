@@ -130,6 +130,9 @@ importers:
 
   packages/runtime:
     devDependencies:
+      '@playwright/test':
+        specifier: ^1.65.2
+        version: 1.65.2
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4

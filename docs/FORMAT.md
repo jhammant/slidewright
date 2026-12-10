@@ -296,12 +296,24 @@ playback reach it as before.
   the element's own border, background and shadow (CSS only), inside the element's box, so the
   element keeps its size. Bezels are measured in hundredths of the element's width
   (the runtime sets `--frame-unit`), so the frame scales with the element.
+- The frame takes the element's shape; the runtime never reshapes it. Give a framed element a
+  device's shape with an inline `width` and `height`: a laptop whose screen is 16:10 is about
+  1.49 times as wide as it is tall (for example 960px by 645px), and a phone whose screen is
+  about 9:19.5 is about 2.09 times as tall as it is wide (for example 300px by 626px). A browser
+  window can be any shape. Make the device's longer side about as long as the element's longer
+  side, where the element was. Give a framed picture or video `object-fit: cover` so it fills the
+  screen without stretching, and keep the frame inside the slide with room to spare, or the
+  slide edge cuts off its bezel. Choosing a frame in the editor's Format panel does all of this
+  and records what it replaced in `data-sw-unframed`, so choosing None puts it back. The
+  linter warns about a laptop taller than it is wide and a phone wider than it is tall.
 - Colours come from the theme's `--ink` and `--paper`. Override them per deck or element with
   `--frame-bezel`, `--frame-detail`, `--frame-screen` and `--frame-chrome` (the browser bar).
   A framed element's own border, background and box shadow are replaced by the frame's.
 - `--tilt-x` turns the element left or right (positive moves the right edge away) and
   `--tilt-y` tips it up or down (positive moves the top edge away). Values are degrees from
-  `-30deg` to `30deg`, written as inline custom properties. A frame or a tilt sets the element's
+  `-30deg` to `30deg`, written as inline custom properties. A tilt is seen from 1.6 times the
+  element's mean size (the runtime sets `--frame-depth`), so 10 to 15 degrees reads clearly as
+  a turn. A frame or a tilt sets the element's
   `transform`; other transforms on that element are replaced. Moves use `translate`, which
   still works.
 - Every export that shows the element draws the frame and tilt as a still.
@@ -495,9 +507,9 @@ are still, out of keyboard reach (`inert`), and their audio and video pause. Int
 keep running as they do on hidden slides in a cut deck, and web embeds load one slide either
 side of the current one, as before.
 
-`M`, a pinch out on a trackpad, or `deck.map()` pulls the camera back until the whole map fits,
+`M`, a pinch out on a trackpad or with two fingers on a touch screen, or `deck.map()` pulls the camera back until the whole map fits,
 in any present-mode deck (a deck that cuts lays out the map just for the overview). A thin line
-joins the route in order, the current slide is outlined and visited slides are dimmer. The
+joins the route in order, the current slide is outlined and visited slides are slightly dimmer. The
 arrow keys move the outline, Enter or a click flies in to that slide (an off-route slide is a
 jump, so Back returns), and `M` or Escape flies back. Next, Previous and other navigation from
 the map also fly in. A label names the route and the outlined slide.

@@ -12,6 +12,8 @@ import { receivePin, voiceAgentMessages } from '../features/voice/store'
 import { DeckMap } from '../features/map/DeckMap'
 import { LensChip } from '../features/lens/LensChip'
 import { cameraMessage, useCamera } from '../features/camera/store'
+import { forwardStageInput } from '../stage-input'
+import { devices, receiveFrame } from '../features/frames/FramePanel'
 
 function hasInspectorValues(value: Selection) {
   const strings = (map: Record<string, string>) => map && typeof map === 'object' &&
@@ -49,6 +51,8 @@ export function Stage() {
   }, [])
   useEffect(() => {
     let ready = false
+    const own = frame.current
+    const input = own && forwardStageInput(own, command => own.contentWindow?.postMessage(command, origin))
     const post = (message: ToAgent) => frame.current?.contentWindow?.postMessage(message, origin)
     let receivingPick = false
     const disconnect = connectAgent(command => {
@@ -104,6 +108,7 @@ export function Stage() {
           for (const request of deferred.current.splice(0)) {
             if (request.deck === deck.id && request.slide === state.active) post(request.command)
           }
+          input?.ready()
           showFrame(url)
           break
         case 'runtimeError':
@@ -152,6 +157,10 @@ export function Stage() {
           else perform(window.slidewright.geometry(deck.id, msg))
           break
         }
+        case 'frameCommit':
+          if (validRef(msg.ref) && devices.includes(msg.frame) && [msg.width, msg.height].every(n => Number.isFinite(n) && n > 0) &&
+              [msg.offset?.x, msg.offset?.y].every(Number.isFinite)) receiveFrame(msg)
+          break
         case 'fileDrag': setFileOver(true); break
         case 'dropTarget': {
           const pending = drop.current
@@ -193,6 +202,7 @@ export function Stage() {
       pending.forEach(done => done())
       unsubscribe()
       window.removeEventListener('message', message)
+      input?.dispose()
     }
   }, [origin, url, deck.id])
   return <section className="stage" aria-label="Stage">
@@ -201,7 +211,9 @@ export function Stage() {
         {(deck.dialect?.preview === 'reload' && visibleUrl && visibleUrl !== url && visibleUrl.startsWith(origin + '/')
           ? [visibleUrl, url] : [url]).map(src => <iframe key={src} ref={src === url ? frame : undefined} src={src}
           title={src === url ? 'Slide preview' : 'Previous preview'} sandbox="allow-scripts allow-same-origin" allow="camera"
-          style={{ width: width * scale, height: height * scale, ...(src !== url && { position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }) }} />)}
+          // The current frame takes pointer events once its agent is ready; until then they wait in forwardStageInput.
+          style={{ width: width * scale, height: height * scale, ...(src === url && visibleUrl !== url && { pointerEvents: 'none' }),
+            ...(src !== url && { position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none' }) }} />)}
         <LensChip />
         {fileOver && <div className="file-drop" aria-label="Drop image on slide" onDragOver={e => e.preventDefault()}
           onDragLeave={() => setFileOver(false)} onDrop={e => {

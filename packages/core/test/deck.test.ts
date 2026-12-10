@@ -525,4 +525,20 @@ describe('lens layers, device frames and step focus', () => {
     expect(manifest).toEqual(['invalid-focus'])
     expect(accepted).toBe('step')
   })
+
+  it('warns when a laptop frame is taller than wide or a phone frame wider than tall', () => {
+    // Arrange
+    const slide = '<section class="slide" data-id="demo">' +
+      '<img data-frame="laptop" style="width: 768px; height: 880px" src="a.png" alt="A">' +
+      '<img data-frame="phone" style="width:600px;height:400px" src="a.png" alt="B">' +
+      '<img data-frame="laptop" style="width: 960px; height: 645px" src="a.png" alt="C">' +
+      '<img data-frame="phone" style="max-width: 900px; width: 300px; height: 626px" src="a.png" alt="D">' +
+      '<img data-frame="browser" style="width: 300px; height: 900px" src="a.png" alt="E"></section>'
+
+    // Act
+    const found = lintSlides(slide).filter(issue => issue.code === 'frame-shape').map(issue => issue.message.split(' frame')[0])
+
+    // Assert
+    expect(found).toEqual(['This laptop', 'This phone'])
+  })
 })

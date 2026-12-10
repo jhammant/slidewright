@@ -73,7 +73,7 @@ export function RecordSheet() {
             {h}p ({width} × {h})</label>
         })}
       </fieldset>
-      <p className="record-note">Not recorded: pages embedded from other sites, sound played by the deck, the pointer and ink.</p>
+      <p className="record-note">Not recorded: pages embedded from other sites, sound played by the deck and the pointer.</p>
       {error && <p role="alert">{error}</p>}
       <div className="panel-actions"><button type="button" onClick={close}>Cancel</button>
         <button className="primary" disabled={busy}>Start Recording</button></div>

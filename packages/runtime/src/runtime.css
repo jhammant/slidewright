@@ -70,7 +70,8 @@ main.deck > section.slide {
   /* Only the slide the camera rests on moves. */
   html[data-plane] main.deck > .slide:not([data-active]) *,
   html[data-overview] main.deck > .slide * { animation-play-state: paused !important; }
-  html[data-overview] main.deck > .slide[data-visited]:not([data-active]) { opacity: .55; }
+  /* Visited slides stay readable and in full colour, only a little dimmer than the ones ahead. */
+  html[data-overview] main.deck > .slide[data-visited]:not([data-active]) { opacity: .88; }
 
   html:not([data-mode="print"], [data-mode="scroll"]) .deck [data-s]:not(.is-on) {
     visibility: hidden;
@@ -238,9 +239,9 @@ html[data-mode="edit"][data-lens-edit] .deck > .slide[data-active] > :not([data-
 
 /* Device frames and tilt (FORMAT.md 3.8). Drawn with the element's own border, background and
    shadow, so they work on images, video and embedded pages. The runtime sets --frame-unit to a
-   hundredth of the element's width. */
+   hundredth of the element's width and --frame-depth, the distance a tilt is seen from. */
 .deck .slide :is([data-frame], [style*="--tilt-"]) {
-  transform: perspective(calc(var(--frame-unit, 8px) * 400)) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
+  transform: perspective(var(--frame-depth, 1600px)) rotateX(var(--tilt-y, 0deg)) rotateY(var(--tilt-x, 0deg));
 }
 .deck .slide [data-frame] {
   --frame-u: var(--frame-unit, 8px);
@@ -263,7 +264,9 @@ html[data-mode="edit"][data-lens-edit] .deck > .slide[data-active] > :not([data-
 .deck .slide [data-frame="laptop"] {
   border-width: calc(var(--frame-u) * 2.2) calc(var(--frame-u) * 2.2) calc(var(--frame-u) * 5.2);
   border-radius: calc(var(--frame-u) * 2.4) calc(var(--frame-u) * 2.4) calc(var(--frame-u) * .8) calc(var(--frame-u) * .8);
+  /* The base, with a thumb notch in the middle of its front edge. */
   background:
+    linear-gradient(var(--frame-body), var(--frame-body)) left 50% bottom calc(var(--frame-u) * 1.5) / 14% calc(var(--frame-u) * .7) no-repeat border-box,
     linear-gradient(var(--frame-trim), var(--frame-trim)) bottom / 100% calc(var(--frame-u) * 2.2) no-repeat border-box,
     linear-gradient(var(--frame-face), var(--frame-face)) padding-box,
     linear-gradient(var(--frame-body), var(--frame-body)) border-box;

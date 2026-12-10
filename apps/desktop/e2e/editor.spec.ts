@@ -1,6 +1,6 @@
 import { documentPage } from './document'
-import { readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { expect } from '@playwright/test'
 import { DeckDoc } from '@slidewright/core'
 import { clickMenu, menuEnabled, mod, test, windowNamed } from './fixture'
@@ -123,6 +123,66 @@ test('copy selected slides into another deck without changing the original', asy
   expect(await disk()).toBe(before)
 })
 
+test('copy a slide whose stylesheet brings a font and a background into another deck, and undo removes them', async ({ editor }) => {
+  const { page, app, dir } = editor
+  const fonts = resolve('node_modules/pdfjs-dist/standard_fonts')
+  const css = '@font-face { font-family: "Field Walk"; src: url("../fonts/walk.ttf") format("truetype") }\n' +
+    '.walk-title { font-family: "Field Walk", serif; background: url(../art/hills.svg) no-repeat }\n'
+  await mkdir(join(dir, 'assets/css'))
+  await mkdir(join(dir, 'assets/fonts'))
+  await mkdir(join(dir, 'assets/art'))
+  await writeFile(join(dir, 'assets/css/walk.css'), css)
+  await copyFile(join(fonts, 'LiberationSans-Regular.ttf'), join(dir, 'assets/fonts/walk.ttf'))
+  await writeFile(join(dir, 'assets/art/hills.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path d="M0 20 20 4 40 20z" fill="#6a9"/></svg>')
+  const styled = (await readFile(join(dir, 'slides.html'), 'utf8')).replace('<h1 data-k="title">',
+    '<style>@import "assets/css/walk.css";</style>\n  <h1 class="walk-title" data-k="title">')
+  await writeFile(join(dir, 'slides.html'), styled)
+  await expect(page.frameLocator('iframe[title="Slide preview"]').locator('[data-id="welcome"] h1.walk-title')).toBeVisible()
+  const target = join(dir, '..', 'second')
+  await copySample(target)
+  // The receiving deck already has a different file with the font's name.
+  const theirs = await readFile(join(fonts, 'LiberationSans-Bold.ttf'))
+  await writeFile(join(target, 'assets/walk.ttf'), theirs)
+  const original = await readFile(join(target, 'slides.html'), 'utf8')
+  await page.locator('[data-slide-id="welcome"]').click()
+  await page.keyboard.press(mod + '+c')
+  await app.evaluate(({ dialog, Menu, BrowserWindow }, folder) => {
+    Object.assign(dialog, { showOpenDialog: async () => ({ canceled: false, filePaths: [folder] }) })
+    Menu.getApplicationMenu()!.getMenuItemById('open-deck')!.click(undefined, BrowserWindow.getFocusedWindow(), undefined)
+  }, target)
+  const second = await documentPage(app, target)
+  await second.locator('[data-slide-id="welcome"]').click()
+
+  await second.keyboard.press(mod + '+v')
+
+  await expect(second.locator('[data-slide-id="welcome-2"]')).toBeVisible()
+  const read = (path: string) => readFile(join(target, path))
+  expect(await read('assets/walk.css').then(String)).toBe(css.replace('../fonts/walk.ttf', 'walk-2.ttf').replace('../art/hills.svg', 'hills.svg'))
+  expect(await read('assets/walk-2.ttf')).toEqual(await readFile(join(fonts, 'LiberationSans-Regular.ttf')))
+  expect(await read('assets/walk.ttf')).toEqual(theirs)
+  await second.locator('[data-slide-id="welcome-2"]').click()
+  const pasted = second.frameLocator('iframe[title="Slide preview"]').locator('[data-id="welcome-2"] h1')
+  await expect(pasted).toBeVisible()
+  // The font face and the background load from the files the paste brought.
+  expect(await pasted.evaluate(async heading => {
+    const style = getComputedStyle(heading)
+    const faces = await document.fonts.load('16px "Field Walk"')
+    const background = style.backgroundImage.match(/^url\("(.+)"\)$/)![1]!
+    const image = new Image()
+    image.src = background
+    await image.decode()
+    return { family: style.fontFamily, faces: faces.map(face => face.status), background: background.split('/').slice(-2).join('/'), width: image.naturalWidth }
+  })).toEqual({ family: '"Field Walk", serif', faces: ['loaded'], background: 'assets/hills.svg', width: 40 })
+
+  await clickMenu(app, 'undo')
+
+  await expect.poll(() => readFile(join(target, 'slides.html'), 'utf8')).toBe(original)
+  for (const path of ['assets/walk.css', 'assets/walk-2.ttf', 'assets/hills.svg']) {
+    await expect.poll(() => read(path).then(() => 'there', () => 'gone')).toBe('gone')
+  }
+  expect(await read('assets/walk.ttf')).toEqual(theirs)
+})
+
 test('Play opens the selected slide on Stage with its notes in the private Presenter', async ({ editor: { page, app } }) => {
   await page.locator('[data-slide-id="landmarks"]').click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
@@ -218,6 +278,34 @@ test('format font size and theme colour, reset both to original bytes, and undo 
     await clickMenu(editor.app, 'undo')
     await expect.poll(disk).toBe(expected)
   }
+})
+
+test('a click the browser hands to the editor before the preview takes input still selects and drags', async ({ editor }) => {
+  const { page, disk, before } = editor
+  const heading = page.frameLocator('iframe[title="Slide preview"]').locator('[data-id="welcome"] h1')
+  const box = (await heading.boundingBox())!
+  // A new preview frame can draw before it takes input; until then the browser delivers pointer events to the
+  // <iframe> element in the editor page. Send them the way the browser does in that moment.
+  const send = (steps: { type: string; x: number; y: number; buttons: number; outside?: boolean }[]) =>
+    page.locator('iframe[title="Slide preview"]').evaluate((frame, steps) => {
+      for (const { type, x, y, buttons, outside } of steps) {
+        const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, buttons, detail: 1 }
+        const target = outside ? document.body : frame
+        target.dispatchEvent(type.startsWith('pointer')
+          ? new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true }) : new MouseEvent(type, init))
+      }
+    }, steps)
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+
+  await send([{ type: 'pointerdown', x, y, buttons: 1 }, { type: 'pointerup', x, y, buttons: 0 }, { type: 'click', x, y, buttons: 0 }])
+  await expect(page.getByRole('spinbutton', { name: 'Font size', exact: true })).toBeVisible()
+  await send([{ type: 'pointerdown', x, y, buttons: 1 }, { type: 'pointermove', x: x + 20, y, buttons: 1 },
+    { type: 'pointermove', x: x + 40, y: y + 20, buttons: 1, outside: true }, { type: 'pointerup', x: x + 40, y: y + 20, buttons: 0, outside: true }])
+
+  // The move is saved when the press ends, here outside the frame.
+  await expect.poll(async () => DeckDoc.parse(await disk()).element({ slide: 'welcome', k: 'title' })?.style.translate).toMatch(/^\d+(\.\d+)?px \d+(\.\d+)?px$/)
+  await clickMenu(editor.app, 'undo')
+  await expect.poll(disk).toBe(before)
 })
 
 test('replace an image through the picker and undo the copied file and source together', async ({ editor }) => {

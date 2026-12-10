@@ -43,7 +43,8 @@ export function recordingSurface(main: HTMLElement, report: (message: PageReport
     canvas.setAttribute('aria-hidden', 'true')
     canvas.width = width
     canvas.height = height
-    canvas.style.cssText = 'position:fixed;display:block;margin:0'
+    // Nothing on the canvas scrolls or zooms, so a finger dragging the lens or drawing is never taken over by the browser.
+    canvas.style.cssText = 'position:fixed;display:block;margin:0;touch-action:none'
     // The canvas paints an element without that element's own transform, and the deck's transform is its
     // fit to the window and, when it flies, the camera. So the deck sits in a window-sized view that the
     // canvas paints instead, and the recording shows the slide area exactly as the window lays it out.
@@ -52,6 +53,10 @@ export function recordingSurface(main: HTMLElement, report: (message: PageReport
     main.before(canvas)
     canvas.append(view)
     view.append(main)
+    // The player puts ink and the map's outline and label over the deck as children of the body, and puts the map's
+    // back each time it opens. They move into the view as they arrive, so the video shows them where the window does.
+    const overlays = () => { for (const layer of document.querySelectorAll('body > .deck-ink, body > .deck-map')) view.append(layer) }
+    new MutationObserver(overlays).observe(document.body, { childList: true })
     let scale = 1
     const fit = () => {
       scale = Math.min(innerWidth / width, innerHeight / height)

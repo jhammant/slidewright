@@ -45,8 +45,9 @@ than two slides pulls back a little before coming in. Click steps work as usual.
 motion turned on in the system settings, slides cross-fade instead.
 
 To see the whole talk, press **M** on the Stage or in the Presenter, choose **Map** in the
-Presenter or **View → Map**, or pinch out on a trackpad. A thin line joins the slides in order,
-the current slide is outlined and the slides you have already shown are dimmer. Use the arrow
+Presenter or **View → Map**, or pinch out on a trackpad or with two fingers on a touch screen (pinch
+in over a slide to fly to it). A thin line joins the slides in order,
+the current slide is outlined and the slides you have already shown are slightly dimmer. Use the arrow
 keys to move the outline and Enter (or a click) to fly to that slide, or press **M** or Escape to
 fly back to where you were. The map works in every deck, including ones that cut between slides.
 The label at the top names the route; switching route in the Presenter re-lays the map.
@@ -71,10 +72,17 @@ slides, use the sorter.
   window. Press `L` on the Slides window to switch it off and on. Prints and exports leave the
   lens layer out. The sample's **Read the tide under the map** slide shows one.
 - **Device frames.** Select an image, video, interactive block or web page. In the Format tab
-  choose a **Frame** (Laptop, Phone or Browser window) and tilt it with **Tilt left-right** and
-  **Tilt up-down**; **Reset tilt** straightens it. The element still takes clicks and typing.
-  The selection outline and handles follow the element's untilted box. Exports draw the frame
-  and tilt as a still.
+  choose a **Frame** (Laptop, Phone or Browser window). Laptop and Phone reshape the element to
+  the device (a 16:10 laptop screen, a tall 9:19.5 phone screen), centred where it was, with the
+  device's longer side as long as the element's longer side, so a portrait picture becomes a
+  laptop no wider than the picture was tall; a picture or video fills the screen, cropped
+  rather than stretched. Browser window
+  keeps the element's shape. A frame that would reach the slide edge is moved and shrunk to sit
+  inside it with a margin. It is all one step, so Undo reverses it, and choosing **None** later
+  restores the size, fit and place it had before. Tilt it with **Tilt left-right** and **Tilt
+  up-down**; **Reset tilt** straightens it. The element still takes clicks and typing. The
+  outline follows the tilted element; the resize handles stay on its untilted box. Exports draw
+  the frame and tilt as a still.
 - **Focus on the current step.** In the Steps tab, check **Soften earlier steps** for the slide,
   or **Soften earlier steps on every slide** for the deck. Earlier steps fade and blur a little
   when a later one appears; the editor's step preview shows the effect. Prints and exports
@@ -146,8 +154,10 @@ starts from the first slide and plays as usual in the Slides and Presenter windo
 
 - The recording is exactly the slide area of the Slides window, 30 frames a second, with animations,
   builds, Morph, videos and the camera element, plus your microphone. A deck that flies across the map
-  is recorded flying, and a lens over the slide shows in the video where the pointer holds it. It needs
-  no screen-recording permission and records nothing else on your screen.
+  is recorded flying, and a lens over the slide shows in the video where the pointer holds it. Ink, and
+  the **M** map with its outline and label, show in the video where they are on the Slides window. A
+  deck of any shape is recorded whole at its own shape, at the width and height the **Size** shows. It
+  needs no screen-recording permission and records nothing else on your screen.
 - The Presenter shows a red **Recording 0:42** with **Pause** and **Stop**. Nothing of it appears in
   the Slides window or the video. Blanking the Slides window records black.
 - **Stop** asks where to save the MP4 video (H.264 with AAC sound), suggesting
@@ -159,15 +169,14 @@ starts from the first slide and plays as usual in the Slides and Presenter windo
   kept in the deck's `.slidewright/recordings` folder. The next time you open the deck, Slidewright
   offers to save it.
 - Not recorded: web pages embedded from other sites (they show as an empty area), sound played by the
-  deck, the pointer, and ink, whether drawn in the Slides window or from the Presenter. Ink stays on
-  screen in the Slides window.
+  deck, and the pointer.
 - While recording, a click on the Slides window advances the talk, but links and interactive blocks
   in the slide cannot be clicked there. Use the Presenter, or its current preview for blocks.
 - Recording is for Slidewright decks; decks in other formats can be presented but not recorded.
 
 ## Ink
 
-Press **D** in the Slides window or the Presenter, click **Draw** in the Presenter, or choose **Present → Draw on Slides**. The pointer becomes a pen: drag on the Slides window, or on the Presenter's current slide, to draw. The Presenter shows **Drawing** with the keys while the pen is on. Clicks draw instead of advancing; the arrow keys and a clicker still move the talk. Press **D** again to put the pen down.
+Press **D** in the Slides window or the Presenter, click **Draw** in the Presenter, or choose **Present → Draw on Slides**. The pointer becomes a pen: drag on the Slides window, or on the Presenter's current slide, to draw. A finger on a touch screen or a stylus draws too, and a second finger does not disturb the stroke. The Presenter shows **Drawing** with the keys while the pen is on. Clicks draw instead of advancing; the arrow keys and a clicker still move the talk. Press **D** again to put the pen down.
 
 - Ink starts in the slide's accent colour. **X** switches to a second colour chosen for contrast with the slide's background (white on a dark slide, near-black on a light one), and back.
 - **Z** removes the last stroke on the slide, and **Shift+Z** or **Clear ink** in the Presenter clears the slide. **Present → Clear All Ink** clears every slide.

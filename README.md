@@ -32,8 +32,8 @@ plain files that you, a text editor, git and Claude can all read and change.
   Presenter. A stroke belongs to what it was drawn on, so it follows that element through a later
   step, a Morph or a flight across the map. Ink is never written into the deck.
 - **You in the slide, and recorded talks.** Insert a camera element and your live camera shows in it while
-  you present. Present → Record Talk… plays the talk as usual and saves the slides, your camera and your
-  voice as an MP4 video, with no screen-recording permission.
+  you present. Present → Record Talk… plays the talk as usual and saves the slides, your ink, your camera and
+  your voice as an MP4 video, with no screen-recording permission.
 - **Phone remote.** Turn it on for a talk and your phone becomes the clicker, with your notes and
   the timer; a second code lets the room follow the slides on their own devices. Local network
   only, and off until you switch it on.
@@ -139,7 +139,18 @@ pnpm --filter @slidewright/desktop dev        # run the app from source
 pnpm test                                     # unit tests for every package
 pnpm typecheck
 pnpm --filter @slidewright/desktop test:e2e   # drives the real app; needs a desktop session
+pnpm --filter @slidewright/runtime test:browsers  # the exported deck in Chromium, WebKit and Firefox
 ```
+
+`test:browsers` is not part of `pnpm test`. It exports a copy of `examples/hello-deck` as one HTML
+file (flying between slides, with an extra slide of device-shaped frames, tilts and a camera element) and
+presents it in Playwright's Chromium, WebKit and Firefox, from `file://` and from
+`http://127.0.0.1`. For each browser it checks flying and the map, the lens, focus, frames, the
+camera element, ink, keys and print, prints one line per feature, and fails on any console error.
+Frame boxes must match Chromium's within 3 pixels, and the laptop and phone screens must keep their 16:10 and 9:19.5 shapes. Screenshots go outside the repo, to
+`slidewright-browsers` in the system temp folder or a folder you name after the command. Install
+the browsers once with `pnpm --filter @slidewright/runtime exec playwright install chromium webkit
+firefox`; a browser that is missing is skipped with a message.
 
 The workspace has four parts: `packages/core` (reading and editing decks), `packages/runtime` (the
 player inside every deck), `packages/cli` and `apps/desktop` (the Electron app).

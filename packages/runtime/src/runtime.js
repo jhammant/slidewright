@@ -1404,13 +1404,17 @@
     drawLens()
   }
 
-  // Device frames draw their bezels in hundredths of the element's width, so they scale with it.
+  // Device frames draw their bezels in hundredths of the element's width, so they scale with it. A tilt
+  // looks from 1.6 times the element's mean size: wide and tall elements turn alike, and clearly at 10 degrees.
   const framed = ':scope > section.slide :is([data-frame], [style*="--tilt-"])'
   /** @param {Element} element */
   function sizeFrame(element) {
     if (!(element instanceof HTMLElement)) return
     const unit = element.offsetWidth / 100 + 'px'
     if (element.style.getPropertyValue('--frame-unit') !== unit) element.style.setProperty('--frame-unit', unit)
+    const mean = Math.sqrt(element.offsetWidth * element.offsetHeight)
+    const depth = Math.round(mean * 16) / 10 + 'px'
+    if (mean && element.style.getPropertyValue('--frame-depth') !== depth) element.style.setProperty('--frame-depth', depth)
   }
   const frameSizes = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
     for (const entry of entries) sizeFrame(entry.target)
@@ -1419,7 +1423,8 @@
     frameSizes?.disconnect()
     for (const element of stage.querySelectorAll(framed)) {
       sizeFrame(element)
-      frameSizes?.observe(element)
+      // The bezel is the border, so a new unit never resizes the border box (Safari reports a loop otherwise).
+      frameSizes?.observe(element, { box: 'border-box' })
     }
   }
 
@@ -1568,12 +1573,26 @@
     return box.width && box.height ? el : undefined
   }
 
-  /** @param {Element | null} target */
-  function anchorFor(target) {
+  /**
+   * The innermost shown keyed element under a point, for a pointer aimed at something over the slide
+   * (the canvas that records a talk). @param {Element} slide @param {number} x @param {number} y
+   */
+  function keyedAt(slide, x, y) {
+    /** @type {Element | null} */
+    let found = null
+    for (const el of slide.querySelectorAll('[data-k]')) {
+      const box = el.getBoundingClientRect()
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom && !el.closest('aside.notes, [data-s]:not(.is-on)')) found = el
+    }
+    return found
+  }
+
+  /** @param {Element | null} target @param {number} x @param {number} y */
+  function anchorFor(target, x, y) {
     const slide = active?.element
     if (!slide) return
     const smallest = thinnest * deckScale()
-    let el = target && slide.contains(target) ? target.closest('[data-k]') : null
+    let el = target && slide.contains(target) ? target.closest('[data-k]') : keyedAt(slide, x, y)
     while (el && el !== slide && slide.contains(el)) {
       const box = el.getBoundingClientRect()
       if (box.width >= smallest && box.height >= smallest && !el.closest('aside.notes')) return el
@@ -1657,7 +1676,7 @@
   /** @param {number} x @param {number} y @param {Element | null} target client coordinates and the element under them */
   function beginStroke(x, y, target) {
     endStroke()
-    const anchor = mode === 'present' ? anchorFor(target) : undefined
+    const anchor = mode === 'present' ? anchorFor(target, x, y) : undefined
     if (!active || !anchor) return
     const key = anchor === active.element ? '' : anchor.getAttribute('data-k') ?? ''
     const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
@@ -1865,6 +1884,22 @@
     if (pinch > 40 && !overview) { pinch = 0; showMap(true) }
     else if (pinch < -40 && overview) { pinch = 0; chooseOnMap(slideAt(event.clientX, event.clientY) ?? overview.pick) }
   }, { passive: false })
+  // Two fingers on a touch screen pinch the same way, except on an interactive block or while a finger draws.
+  /** @type {number | undefined} The gap between the fingers when the pinch started or last opened or closed the map. */
+  let spread
+  window.addEventListener('touchmove', event => {
+    const [a, b] = Array.from(event.touches)
+    if (!a || !b || event.touches.length > 2 || mode !== 'present' || preview || looping() || pen || insideBlock(event.target)) return
+    if (event.cancelable) event.preventDefault()
+    const gap = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    if (spread === undefined) spread = gap
+    if (gap < spread * .7 && !overview) { spread = gap; showMap(true) }
+    else if (gap > spread / .7 && overview) {
+      spread = gap
+      chooseOnMap(slideAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2) ?? overview.pick)
+    }
+  }, { passive: false })
+  for (const type of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(type, () => { spread = undefined }, { passive: true })
   window.addEventListener('online', syncEmbeds)
   window.addEventListener('offline', syncEmbeds)
   document.addEventListener('securitypolicyviolation', event => {

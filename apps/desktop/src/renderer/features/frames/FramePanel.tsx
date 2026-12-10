@@ -1,12 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ElementInfo } from '@slidewright/core'
-import { keyed } from '../../../shared/element-ops'
+import type { FromAgent } from '../../../shared/agent-protocol'
+import { frameOps, unframeOps } from '../../../shared/frames'
 import { sendToAgent } from '../../agent'
 import { perform } from '../../commands'
-import { style } from '../../elements'
+import { activeDoc, style } from '../../elements'
+import { useEditor } from '../../store'
 import { Field } from '../../panels/format/Controls'
 
 const frames = [['', 'None'], ['laptop', 'Laptop'], ['phone', 'Phone'], ['browser', 'Browser window']] as const
+export const devices = ['laptop', 'phone', 'browser']
+
+/** A device is shaped on the canvas first (the agent answers with frameCommit); None puts the element back at once. */
+function chooseFrame(el: ElementInfo, value: string) {
+  if (devices.includes(value)) sendToAgent({ type: 'frameShape', ref: el.ref, frame: value })
+  else perform(window.slidewright.apply(unframeOps(el), 'Change frame'))
+}
+
+/** The device-shaped box measured on the canvas becomes one edit: frame, size, place and fit. */
+export function receiveFrame(commit: Extract<FromAgent, { type: 'frameCommit' }>) {
+  const el = activeDoc()?.element(commit.ref)
+  if (!el || !frameable(el)) return
+  const mode = useEditor.getState().deck?.dialect?.move === 'left-top' ? 'left-top' : 'translate'
+  perform(window.slidewright.apply(frameOps(el, commit, mode), 'Change frame'))
+}
 
 /** Blocks, web embeds, images and videos can sit in a device frame and tilt in perspective. */
 export function frameable(el: ElementInfo) {
@@ -51,8 +68,7 @@ export function FramePanel({ el }: { el: ElementInfo }) {
   const commit = (axis: 'x' | 'y', n: number) => perform(style(ref, { [prop(axis)]: n ? n + 'deg' : null }, 'Tilt ' + (el.k ?? el.tag)))
   const tilted = Object.hasOwn(el.style, '--tilt-x') || Object.hasOwn(el.style, '--tilt-y')
   return <section aria-label="Frame and tilt"><h2>Frame and tilt</h2>
-    <Field label="Frame"><select aria-label="Frame" value={frame} onChange={e => perform(window.slidewright.apply(
-      keyed({ type: 'setAttr', ref, name: 'data-frame', value: e.target.value || null }), 'Change frame'))}>
+    <Field label="Frame"><select aria-label="Frame" value={frame} onChange={e => chooseFrame(el, e.target.value)}>
       {!frames.some(([v]) => v === frame) && <option value={frame}>{frame}</option>}
       {frames.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></Field>
     <Field label="Tilt left-right"><Tilt label="Tilt left-right" value={tilt.x} preview={n => preview('x', n)} commit={n => commit('x', n)} /></Field>

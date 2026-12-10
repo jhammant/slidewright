@@ -78,32 +78,58 @@ test('presents the lens under the pointer and from the Presenter preview, switch
   await expect(stage.locator('[data-active] [data-k="title"]')).toHaveCSS('opacity', '1')
 })
 
-test('frames and tilts an image from the Format tab, keeps its outline on the untilted box, and softens steps from the Steps tab', async ({ editor }) => {
-  const { page, dir, disk } = editor
+test('shapes a full-height picture into a device inside the slide in one undo, outlines its tilt, puts it back with None, and softens steps from the Steps tab', async ({ editor }) => {
+  const { page, app, dir, disk, before } = editor
   await page.locator('[data-slide-id="field-copy"]').click()
   const canvas = stageFrame(page)
   const image = canvas.locator('section[data-id="field-copy"] > img')
   await image.click()
   await expect(page.getByRole('tab', { name: 'Format' })).toHaveAttribute('aria-selected', 'true')
   const panel = page.getByRole('region', { name: 'Frame and tilt' })
+  // The screen's shape and how far the frame stands from the slide edges, in design pixels.
+  const shape = () => image.evaluate(el => {
+    const img = el as HTMLImageElement
+    const slide = img.closest('section')!.getBoundingClientRect(), box = img.getBoundingClientRect()
+    const scale = slide.width / (img.closest('section') as HTMLElement).offsetWidth
+    return { screen: img.clientWidth / img.clientHeight, fit: getComputedStyle(img).objectFit,
+      margin: Math.min(box.left - slide.left, box.top - slide.top, slide.right - box.right, slide.bottom - box.bottom) / scale }
+  })
+
+  await panel.getByLabel('Frame', { exact: true }).selectOption('laptop')
+  await expect.poll(disk).toMatch(/<img data-k="map"[^>]* data-frame="laptop"/)
+  expect(await disk()).toMatch(/<img data-k="map"[^>]* style="width: [\d.]+px; height: [\d.]+px; translate: [-\d.]+px [-\d.]+px; object-fit: cover"/)
+  await expect.poll(async () => (await shape()).screen).toBeCloseTo(16 / 10, 1)
+  expect((await shape()).fit).toBe('cover')
+  expect((await shape()).margin).toBeGreaterThan(80)
+  await clickMenu(app, 'undo')
+  await expect.poll(disk).toBe(before)
 
   await panel.getByLabel('Frame', { exact: true }).selectOption('phone')
-  await expect.poll(disk).toMatch(/<img data-k="map"[^>]* data-frame="phone"/)
-  await expect.poll(() => image.evaluate(el => (el as HTMLElement).style.getPropertyValue('--frame-unit'))).not.toBe('')
+  await expect.poll(async () => (await shape()).screen).toBeCloseTo(9 / 19.5, 1)
+  await expect.poll(() => image.evaluate(el => (el as HTMLElement).style.getPropertyValue('--frame-depth'))).not.toBe('')
   await panel.getByRole('slider', { name: 'Tilt left-right' }).press('End')
-  await expect.poll(disk).toMatch(/<img data-k="map"[^>]* style="--tilt-x: 30deg"/)
+  await expect.poll(disk).toMatch(/<img data-k="map"[^>]* style="[^"]*--tilt-x: 30deg"/)
   await expect.poll(() => image.evaluate(el => getComputedStyle(el).transform)).not.toBe('none')
 
-  const boxes = await image.evaluate(el => {
+  // The handles stay on the untilted box that resizing changes; the outline follows the tilted picture.
+  const boxes = () => image.evaluate(el => {
     const main = document.querySelector<HTMLElement>('main.deck')!
     const scale = main.getBoundingClientRect().width / main.offsetWidth
-    return { outline: document.querySelector('[data-editor-selection]')!.getBoundingClientRect().width,
-      layout: (el as HTMLElement).offsetWidth * scale, tilted: el.getBoundingClientRect().width }
+    const drawn = el.getBoundingClientRect(), outline = document.querySelector('[data-editor-selection] polygon')!.getBoundingClientRect()
+    return { box: document.querySelector('[data-editor-selection]')!.getBoundingClientRect().width,
+      layout: (el as HTMLElement).offsetWidth * scale, tilted: drawn.width,
+      outline: Math.max(...['left', 'top', 'right', 'bottom'].map(side => Math.abs(outline[side as 'left'] - drawn[side as 'left']))) }
   })
-  expect(Math.abs(boxes.outline - boxes.layout)).toBeLessThan(2)
-  expect(Math.abs(boxes.tilted - boxes.layout)).toBeGreaterThan(2)
+  await expect.poll(async () => (await boxes()).outline).toBeLessThan(2)
+  const tilted = await boxes()
+  expect(Math.abs(tilted.box - tilted.layout)).toBeLessThan(2)
+  expect(Math.abs(tilted.tilted - tilted.layout)).toBeGreaterThan(2)
   await panel.getByRole('button', { name: 'Reset tilt' }).click()
   await expect.poll(disk).not.toContain('--tilt-x')
+  await expect(canvas.locator('[data-editor-selection] [data-tilt-outline]')).toBeHidden()
+
+  await panel.getByLabel('Frame', { exact: true }).selectOption('')
+  await expect.poll(disk).toBe(before)
 
   await page.locator('[data-slide-id="landmarks"]').click()
   await page.getByRole('tab', { name: 'Steps' }).click()
