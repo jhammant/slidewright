@@ -14,7 +14,7 @@ import { ChevronLeft, ChevronRight, ListChecks } from 'lucide-react'
 import { Find } from './components/Find'
 import { overlays, registry } from './registry'
 import { useShellInfo } from './settings'
-import { choose, currentSlide, receive, useEditor } from './store'
+import { choose, currentSlide, nextStep, previousStep, receive, showWholeSlide, useEditor } from './store'
 import { command, keyAction, perform } from './commands'
 import { Toolbar } from './components/Toolbar'
 import { SlideSource, stylesDraftKey } from './features/arrange/SlideSource'
@@ -35,7 +35,7 @@ function Inspector() {
 
 export function App() {
   const [shell] = useShellInfo()
-  const { deck, route, active, sorter, notice, importReport, importProgress, exportSheet, historySheet, inspector, find, step, tab, editing, fieldDirty } = useEditor()
+  const { deck, route, active, sorter, notice, importReport, importProgress, exportSheet, historySheet, inspector, find, step, allSteps, tab, editing, fieldDirty } = useEditor()
   const { bar, options, showFindings, busy: working } = useChat()
   const slide = deck && currentSlide(deck, active)
   const cut = deck?.manifest.routes?.find(r => r.id === route)
@@ -143,9 +143,11 @@ export function App() {
       {cut && <span>{cut.title} · {included.length} slides{seconds > 0 && ' · ' + Math.round(seconds / 6) / 10 + ' min timed'}
         {cut.targetMinutes && ' · ' + cut.targetMinutes + ' min target'}</span>}
       {!sorter && slide && slide.stepCount > 0 && <div className="cluster steps">
-        <button aria-label="Previous step" disabled={!step} onClick={() => useEditor.setState({ allSteps: false, step: step - 1 })}><ChevronLeft size={13} /></button>
-        <span>Step {step} of {slide.stepCount}</span>
-        <button aria-label="Next step" disabled={step >= slide.stepCount} onClick={() => useEditor.setState({ allSteps: false, step: step + 1 })}><ChevronRight size={13} /></button>
+        <button aria-label="Previous step" disabled={!allSteps && !step} onClick={() => useEditor.setState(previousStep)}><ChevronLeft size={13} /></button>
+        <span title={allSteps ? 'The whole slide, as it looks after its last click. Step back to preview its builds.' : undefined}>
+          {allSteps ? 'All ' + slide.stepCount + (slide.stepCount === 1 ? ' step' : ' steps') : 'Step ' + step + ' of ' + slide.stepCount}</span>
+        <button aria-label="Next step" disabled={allSteps} onClick={() => useEditor.setState(nextStep)}><ChevronRight size={13} /></button>
+        {!allSteps && <button onClick={() => useEditor.setState(showWholeSlide)}>Show all</button>}
       </div>}
       <span className="saved-status" role="status" title="Slidewright saves every change to the deck's files as you make it. Save (⌘S) keeps a version you can go back to.">{editing || fieldDirty ? 'Editing…' : 'Saved'}</span>
       <button className="issues-status" aria-label="Lint issues" title="Lint issues" onClick={() => perform(command('issues'))}><ListChecks size={14} /> {deck.issues.length}</button>

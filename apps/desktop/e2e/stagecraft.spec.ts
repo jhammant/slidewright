@@ -138,8 +138,9 @@ test('shapes a full-height picture into a device inside the slide in one undo, o
   await slideFocus.click()
   await expect(slideFocus).toBeChecked()
   await expect.poll(disk).toContain('data-id="landmarks" data-title="Trace the route" data-focus="step"')
-  await page.getByRole('button', { name: 'Step forward' }).click()
-  await page.getByRole('button', { name: 'Step forward' }).click()
+  // The slide opens whole, with nothing softened; one step back previews step 2 of 3.
+  await expect(canvas.locator('[data-k="gate"]')).not.toHaveClass(/\bis-earlier\b/)
+  await page.getByRole('button', { name: 'Step back' }).click()
   await expect(canvas.locator('[data-k="gate"]')).toHaveClass(/\bis-earlier\b/)
   await expect(canvas.locator('[data-k="gate"]')).toHaveCSS('opacity', '0.5')
   const deckFocus = page.getByRole('checkbox', { name: 'Soften earlier steps on every slide' })

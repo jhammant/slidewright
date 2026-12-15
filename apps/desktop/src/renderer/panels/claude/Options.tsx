@@ -12,7 +12,7 @@ export function Options() {
   if (!scope || !options) return null
   const id = scope.kind === 'element' ? scope.ref.slide : scope.kind === 'slides' ? scope.ids[0]! : ''
   const size = deck.manifest.size!
-  const page = (work?: string) => 'deck://' + deck.id + (work ? '/__ai/' + work : '') + '/__page?mode=edit#' + id
+  const page = (work?: string) => 'deck://' + deck.id + (work ? '/__ai/' + work : '') + '/__page?mode=edit&steps=all#' + id
   const compare = (label: string, work: string) => <div className="option-preview"><Compare title={label} size={size}
     before={{ label: 'Original', name: 'Original ' + id, placeholder: 'Rendering…',
       image: deck.thumbs[id] && 'deck://' + deck.id + '/__thumb/' + id + '?v=' + deck.thumbs[id] }}

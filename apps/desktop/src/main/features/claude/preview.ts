@@ -64,7 +64,9 @@ export async function renderSlides(deck: DeckSession, work: Workcopy, ids: strin
     for (const id of ids) {
       signal.throwIfAborted()
       if (!doc.slide(id)) continue
-      const image = await captureSlide(win, id, view?.allSteps ?? true, view?.active === id ? view.step : 0)
+      // Claude sees each slide whole, as the editor shows it, except a step the person is previewing on the current one.
+      const previewing = view?.active === id && view.allSteps === false
+      const image = await captureSlide(win, id, !previewing, previewing ? view.step : 0)
       if (image.isEmpty()) throw new Error('Could not render slide ' + id)
       const overflow = await win.webContents.executeJavaScript('(' + overflowingSlides.toString() + ')().includes(' + JSON.stringify(id) + ')')
       images.push({ overflow, file: id + '.png', bytes: (image.getSize().width > width ? image.resize({ width }) : image).toPNG() })

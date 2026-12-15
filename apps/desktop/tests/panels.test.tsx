@@ -71,8 +71,8 @@ it('previews edits without saving, resets styles byte-for-byte, and reorders ste
     fireEvent.click(screen.getByRole('button', { name: 'Move step 2 earlier' }))
     await waitFor(() => expect(session.doc.element(ref)?.step).toBe(1))
     expect(session.doc.element({ slide: 'welcome', k: 'title' })!.step).toBe(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
-    expect(useEditor.getState().step).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Step back' }))
+    expect(useEditor.getState()).toMatchObject({ allSteps: false, step: 1 })
     await act(async () => { await session.travel(false); await session.flush() })
     expect(await disk()).toBe(beforeReorder)
   } finally {

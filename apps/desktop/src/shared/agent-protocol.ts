@@ -41,7 +41,8 @@ export type ToAgent =
   | { type: 'formatText'; action: 'bold' | 'italic' | 'underline' }
   | { type: 'accent'; color: string }
   | { type: 'finishTextEdit'; token: number }
-  | { type: 'goto'; id: string; step: number }
+  /** 'end' shows the slide whole: its last step, for runtimes that build steps by script. */
+  | { type: 'goto'; id: string; step: number | 'end' }
   | ({ type: 'patch' | 'source' } & SlidePatch)
   | { type: 'select'; ref: ElementRef | null }
   | { type: 'beginTextEdit'; ref: ElementRef }

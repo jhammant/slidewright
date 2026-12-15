@@ -18,7 +18,7 @@ const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' })
 
 function SlidePair({ deck, version, time: then, slide }: { deck: DeckState; version: string; time: number; slide: VersionSlide }) {
   const page = (which: string, v: string | number) =>
-    'deck://' + deck.id + '/__history/' + which + '/__page?mode=edit&v=' + v + '#' + encodeURIComponent(slide.id)
+    'deck://' + deck.id + '/__history/' + which + '/__page?mode=edit&steps=all&v=' + v + '#' + encodeURIComponent(slide.id)
   return <Compare title={slide.title} size={deck.manifest.size!} className="history-pair"
     note={slide.status === 'added' ? 'Not in this version' : slide.status === 'removed' ? 'Not in the deck now' : undefined}
     before={slide.status === 'added' ? undefined : { label: time.format(then), name: 'Then — ' + slide.title, page: page(version, version) }}

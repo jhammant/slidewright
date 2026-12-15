@@ -97,9 +97,15 @@ Open **Layers** in the Slide inspector to see the frontmost elements first. Expa
 
 ## Edit click steps
 
+The stage shows every slide whole, with every click step built, as PowerPoint's Normal view does, and so do the
+thumbnails. Elements that hide again at a later click are shown too. Click steps play in the slide show. To see a
+slide build up while editing, step back with the arrows in the status bar or the Steps tab, which preview the slide as
+it looks after that click. Stepping past the last click, **Show all**, or moving to another slide shows the whole slide
+again. **View → Show All Steps** switches the whole-slide view off for the current slide.
+
 The Steps tab groups elements by their first visible click, including visibility inherited from their container. Hover a group to highlight it, or select an element to edit its appearance, hide step and effect. Drag an element onto a step or use **Appears at**. Drag a step heading to reorder the whole click, or use its arrow buttons. If a reorder puts a hide before its reveal, the editor carries that cue’s duration to its new start. This can add a final hide-only click.
 
-**One step per item** appends one click per direct child of the selected container in source order. The play strip shares its position with the status bar. **Play from start** advances once per second within the current slide. With Steps open and Show All Steps off, inactive cues are dimmed so they can still be selected.
+**One step per item** appends one click per direct child of the selected container in source order. The play strip shares its position with the status bar. **Play from start** advances once per second within the current slide, then shows the whole slide again. While a step is previewed with Steps open, inactive cues are dimmed so they can still be selected.
 
 ## Edit with Claude
 

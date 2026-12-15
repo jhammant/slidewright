@@ -349,7 +349,9 @@ test('drag elements between click steps and reorder entire steps on disk with on
   const joined = await disk()
   await row(2).getByRole('button', { name: 'Step 2', exact: true }).dragTo(row(1))
   await expect.poll(steps).toEqual([2, 1, 1])
-  await page.getByRole('button', { name: 'Step forward', exact: true }).click()
+  // The slide stays whole while its steps change; stepping back previews the build before the last click.
+  await expect(page.locator('footer')).toContainText('All 2 steps')
+  await page.getByRole('button', { name: 'Step back', exact: true }).click()
   await expect(page.locator('footer')).toContainText('Step 1 of 2')
   await expect(frame.locator('[data-id="welcome"] h1')).toBeVisible()
   await expect(frame.locator('[data-id="welcome"] h1')).toHaveCSS('opacity', '0.28')
@@ -357,6 +359,50 @@ test('drag elements between click steps and reorder entire steps on disk with on
     await clickMenu(editor.app, 'undo')
     await expect.poll(disk).toBe(source)
   }
+})
+
+test('every slide opens whole like PowerPoint, the arrows preview its builds, and the next slide opens whole again', async ({ editor }) => {
+  const { page, app } = editor
+  const footer = page.locator('footer')
+  const landmarks = page.frameLocator('iframe[title="Slide preview"]').locator('[data-id="landmarks"]')
+  const cue = (k: string) => landmarks.locator('[data-k="' + k + '"]')
+  await page.locator('[data-slide-id="landmarks"]').click()
+  // Every build is on the slide, including cues that hide again at a later click.
+  for (const k of ['gate', 'channel', 'landing', 'turn', 'pause', 'arrive']) await expect(cue(k)).toBeVisible()
+  await expect(footer).toContainText('All 3 steps')
+  await expect(page.getByRole('button', { name: 'Next step', exact: true })).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Previous step', exact: true }).click()
+  await expect(footer).toContainText('Step 2 of 3')
+  await expect(cue('channel')).toBeVisible()
+  await expect(cue('landing')).toBeHidden()
+  await expect(cue('turn')).toBeHidden()
+  // The last click is previewed on its own: the cues that hide on it are hidden, then the whole slide shows them.
+  await page.getByRole('button', { name: 'Next step', exact: true }).click()
+  await expect(footer).toContainText('Step 3 of 3')
+  await expect(cue('landing')).toBeVisible()
+  await expect(cue('pause')).toBeHidden()
+  await page.getByRole('button', { name: 'Next step', exact: true }).click()
+  await expect(footer).toContainText('All 3 steps')
+  await expect(cue('pause')).toBeVisible()
+
+  // A preview lasts until another slide is chosen.
+  await page.getByRole('button', { name: 'Previous step', exact: true }).click()
+  await page.getByRole('button', { name: 'Previous step', exact: true }).click()
+  await expect(footer).toContainText('Step 1 of 3')
+  await expect(cue('channel')).toBeHidden()
+  await page.locator('[data-slide-id="welcome"]').click()
+  await page.locator('[data-slide-id="landmarks"]').click()
+  await expect(footer).toContainText('All 3 steps')
+  await expect(cue('channel')).toBeVisible()
+
+  // View > Show All Steps still turns the whole slide off, and Show all brings it back.
+  await clickMenu(app, 'allSteps')
+  await expect(footer).toContainText('Step 0 of 3')
+  await expect(cue('gate')).toBeHidden()
+  await page.locator('footer').getByRole('button', { name: 'Show all', exact: true }).click()
+  await expect(footer).toContainText('All 3 steps')
+  await expect(cue('gate')).toBeVisible()
 })
 
 test('drop an image on empty slide space to insert it before the speaker notes', async ({ editor }) => {

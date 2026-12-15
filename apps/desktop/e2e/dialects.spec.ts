@@ -65,7 +65,9 @@ test('reload dialect restores the active slide, step and selection after a text 
     const page = await app.firstWindow()
     await page.locator('[data-slide-id="two"]').click()
     await page.getByRole('tab', { name: 'Steps' }).click()
-    await page.getByRole('button', { name: 'Step forward' }).click()
+    // The slide opens whole (step 2 of 2); one step back previews step 1.
+    await page.getByRole('button', { name: 'Step back' }).click()
+    await expect(page.locator('footer')).toContainText('Step 1 of 2')
     const frame = page.locator('iframe[title="Slide preview"]')
     const originalUrl = await frame.getAttribute('src')
     const heading = frame.contentFrame().locator('[data-id="two"] h1')
