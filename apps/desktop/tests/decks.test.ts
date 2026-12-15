@@ -70,6 +70,11 @@ it('serves unsaved edits in every page mode and installs the agent only for edit
     expect(controlled.indexOf('/__present/control.js')).toBeLessThan(controlled.indexOf('/__runtime/runtime.js'))
     const glance = await (await serveDeck(page + '&control=glance&blocks=static', session, resources, 'app://editor')).text()
     expect(glance).toContain('<script src="/__present/control.js" data-editor-origin="app://editor">')
+    // Comparison pages ask for whole slides; only edit pages take the switch.
+    const edit = 'deck://' + session.id + '/__page?mode=edit'
+    expect(await (await serveDeck(edit + '&steps=all', session, resources, 'app://editor')).text()).toMatch(/<html data-steps="all"[\s>]/)
+    expect(await (await serveDeck(edit, session, resources, 'app://editor')).text()).not.toContain('data-steps="all"')
+    expect(await (await serveDeck(page + '&steps=all', session, resources, 'app://editor')).text()).not.toContain('data-steps="all"')
   } finally { await session.close() }
 })
 

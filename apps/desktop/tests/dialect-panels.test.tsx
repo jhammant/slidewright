@@ -42,12 +42,18 @@ it('navigates scripted steps and retains the step when a reload is published', (
   useEditor.setState(receive(initial, { deck, recent: [] }))
   render(<StepsPanel />)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
+  // The slide opens whole; stepping back previews the build before its last click.
+  expect(useEditor.getState().allSteps).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Step back' }))
   act(() => useEditor.setState(s => receive(s, { recent: [], deck: { ...deck, revision: 2, reload: 2 } })))
 
-  expect(useEditor.getState().step).toBe(1)
+  expect(useEditor.getState()).toMatchObject({ allSteps: false, step: 2 })
   expect(screen.getByText(/3 scripted steps/)).toBeTruthy()
   expect(screen.queryByRole('region', { name: 'On load' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Step back' }))
-  expect(useEditor.getState().step).toBe(0)
+  expect(useEditor.getState().step).toBe(1)
+  for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
+  expect(useEditor.getState()).toMatchObject({ allSteps: false, step: 3 })
+  fireEvent.click(screen.getByRole('button', { name: 'Step forward' }))
+  expect(useEditor.getState().allSteps).toBe(true)
 })

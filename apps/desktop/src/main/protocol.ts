@@ -87,6 +87,8 @@ export async function serveDeck(url: string, session: DeckSession | undefined, r
       if (frames.length) policy['Content-Security-Policy'] = policy['Content-Security-Policy'].replace("frame-src 'none'", 'frame-src ' + frames.join(' '))
       const source = base === '/' ? session.doc.source : await adapter.slides.read()
       let html = await adapter.page(mode, { source, baseUrl: base, runtimeUrl: '/__runtime/' })
+      // Comparison pages show slides whole, as the editor and the thumbnails do.
+      if (mode === 'edit' && parsed.searchParams.get('steps') === 'all') html = html.replace(/<html\b/i, '<html data-steps="all"')
       const control = parsed.searchParams.get('control')
       const controlled = ((mode === 'present' || mode === 'scroll') && (control === 'stage' || control === 'preview' || control === 'glance')) ||
         (mode === 'present' && control === 'map')

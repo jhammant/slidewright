@@ -8,7 +8,7 @@ import { buildNotes, notesMarkdown, sessionPins, type Pin, type VoiceNote } from
 import { sendToAgent } from '../../agent'
 import { finishEdits } from '../../drafts'
 import { append, resetChat, useChat } from '../../panels/claude/chat'
-import { choose, useEditor } from '../../store'
+import { atStep, selection, shownStep, useEditor } from '../../store'
 
 export const localeKey = 'slidewright.voice.locale'
 const microphoneKey = 'slidewright.voice.microphone'
@@ -84,9 +84,9 @@ export function loadVoice(deck: string) {
 }
 
 function where() {
-  const { active, step } = useEditor.getState()
-  if (!active) throw new Error('Choose a slide first.')
-  return { slide: active, step }
+  const state = useEditor.getState()
+  if (!state.active) throw new Error('Choose a slide first.')
+  return { slide: state.active, step: shownStep(state) }
 }
 
 export async function startVoice() {
@@ -131,8 +131,8 @@ export const voiceActions = {
   /** Shows the slide and step of a pin and rings its badge. */
   reveal(pin: Pin) {
     if (!useEditor.getState().deck?.patch.order.includes(pin.slide)) return
-    choose(pin.slide)
-    useEditor.setState({ step: pin.step, allSteps: false })
+    // One update, so following a pin records one visit.
+    useEditor.setState(s => { const chosen = { ...s, ...selection(s, pin.slide) }; return { ...chosen, ...atStep(chosen, pin.step) } })
     useVoice.setState({ focus: pin.n })
   },
   copy() {
@@ -223,6 +223,6 @@ export function receivePin(msg: Extract<FromAgent, { type: 'pin' | 'unpin' }>, v
 
 /** Every slide and step change while capturing is a visit, whatever route is showing. */
 useEditor.subscribe((s, prev) => {
-  if (!s.active || (s.active === prev.active && s.step === prev.step) || !capturing(useVoice.getState().state)) return
-  run(() => api().voiceVisit({ slide: s.active!, step: s.step }))
+  if (!s.active || !capturing(useVoice.getState().state) || (s.active === prev.active && shownStep(s) === shownStep(prev))) return
+  run(() => api().voiceVisit({ slide: s.active!, step: shownStep(s) }))
 })

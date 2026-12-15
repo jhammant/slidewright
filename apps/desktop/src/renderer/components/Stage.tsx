@@ -7,13 +7,16 @@ import { imageAction } from '../elements'
 import { connectAgent, sendToAgent } from '../agent'
 import { registerStageEditor } from '../drafts'
 import { agentKey, perform } from '../commands'
-import { useEditor } from '../store'
+import { useEditor, type EditorState } from '../store'
 import { receivePin, voiceAgentMessages } from '../features/voice/store'
 import { DeckMap } from '../features/map/DeckMap'
 import { LensChip } from '../features/lens/LensChip'
 import { cameraMessage, useCamera } from '../features/camera/store'
 import { forwardStageInput } from '../stage-input'
 import { devices, receiveFrame } from '../features/frames/FramePanel'
+
+/** Where the canvas goes: 'end' shows the slide whole, also in runtimes that build steps by script. */
+const shown = (s: EditorState) => s.allSteps ? 'end' as const : s.step
 
 function hasInspectorValues(value: Selection) {
   const strings = (map: Record<string, string>) => map && typeof map === 'object' &&
@@ -102,7 +105,7 @@ export function Stage() {
           if (state.tryBlocks) post({ type: 'tryBlocks', value: true })
           if (useCamera.getState().show) post(cameraMessage(true))
           post({ type: 'dimSteps', value: state.inspector && state.tab === 'steps' })
-          if (state.active) post({ type: 'goto', id: state.active, step: state.step })
+          if (state.active) post({ type: 'goto', id: state.active, step: shown(state) })
           if (state.element) post({ type: 'selectRefs', refs: selectionItems(state.element).map(s => s.ref), fromLayers: state.elementFromLayers })
           voiceAgentMessages().forEach(post)
           for (const request of deferred.current.splice(0)) {
@@ -181,12 +184,13 @@ export function Stage() {
     window.addEventListener('message', message)
     const unsubscribe = useEditor.subscribe((s, prev) => {
       if (!ready || !s.deck || s.deck.id !== deck.id) return
+      // The whole-slide switch goes first, so neither a patch nor a slide change shows a slide's first build for a moment.
+      if (s.allSteps !== prev.allSteps) post({ type: 'showAllSteps', value: s.allSteps })
       if (s.deck !== prev.deck && Object.keys(s.deck.patch.html).length) post({ type: 'source', ...s.deck.patch })
       if (s.deck.dialect?.preview !== 'reload' && s.deck !== prev.deck && (Object.keys(s.deck.patch.html).length ||
           s.deck.patch.order.join(' ') !== prev.deck?.patch.order.join(' '))) post({ type: 'patch', ...s.deck.patch, html: s.deck.preview ?? s.deck.patch.html })
-      if (s.active && (s.active !== prev.active || s.step !== prev.step)) post({ type: 'goto', id: s.active, step: s.step })
+      if (s.active && (s.active !== prev.active || s.step !== prev.step || s.allSteps !== prev.allSteps)) post({ type: 'goto', id: s.active, step: shown(s) })
       if (s.tab !== prev.tab || s.inspector !== prev.inspector) post({ type: 'dimSteps', value: s.inspector && s.tab === 'steps' })
-      if (s.allSteps !== prev.allSteps) post({ type: 'showAllSteps', value: s.allSteps })
       if (s.tryBlocks !== prev.tryBlocks) post({ type: 'tryBlocks', value: s.tryBlocks })
       if (!receivingPick && !s.element && prev.element) post({ type: 'select', ref: null })
     })

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ElementInfo } from '@slidewright/core'
-import { useEditor, currentSlide } from '../../store'
+import { useEditor, currentSlide, nextStep, previewStep, previousStep, showWholeSlide } from '../../store'
 import { activeDoc, elementAction, selectRef, onePerItem, reorderStepOps, stepGroups, stepOps } from '../../elements'
 import { perform } from '../../commands'
 import { sendToAgent } from '../../agent'
@@ -26,8 +26,12 @@ export function StepsPanel() {
   }, [active, source])
   useEffect(() => {
     if (!playing) return
-    if (step >= count || allSteps) { setPlaying(false); return }
-    const timer = setTimeout(() => useEditor.setState({ step: step + 1 }), 1000)
+    if (allSteps) { setPlaying(false); return }
+    // Like PowerPoint's Preview: the builds play in turn, then the whole slide is back for editing.
+    const timer = setTimeout(() => {
+      if (step >= count) setPlaying(false)
+      useEditor.setState(step >= count ? showWholeSlide : { step: step + 1 })
+    }, 1000)
     return () => clearTimeout(timer)
   }, [step, playing, count, allSteps])
   if (!active || !doc) return null
@@ -37,7 +41,7 @@ export function StepsPanel() {
 
   function go(n: number) {
     setPlaying(false)
-    useEditor.setState({ step: n, allSteps: false })
+    useEditor.setState(s => previewStep(s, n))
   }
   function reorder(from: number, to: number) {
     if (!active || from === to || from < 1 || to < 1 || from > count || to > count) return
@@ -69,15 +73,16 @@ export function StepsPanel() {
   }
   return <div className="inspector-content">
     <section className="play-strip" aria-label="Step playback">
-      <button aria-label="Step back" disabled={!step} onClick={() => go(step - 1)}><ChevronLeft size={14} /></button>
-      <button onClick={() => { if (playing) setPlaying(false); else { go(0); setPlaying(!!count) } }}>
+      <button aria-label="Step back" disabled={!allSteps && !step} onClick={() => { setPlaying(false); useEditor.setState(previousStep) }}><ChevronLeft size={14} /></button>
+      <button disabled={!count} onClick={() => { if (playing) setPlaying(false); else { go(0); setPlaying(true) } }}>
         {playing ? 'Pause' : 'Play from start'}</button>
-      <button aria-label="Step forward" disabled={step >= count} onClick={() => go(step + 1)}><ChevronRight size={14} /></button>
+      <button aria-label="Step forward" disabled={allSteps} onClick={() => { setPlaying(false); useEditor.setState(nextStep) }}><ChevronRight size={14} /></button>
+      <button aria-pressed={allSteps} disabled={allSteps} onClick={() => { setPlaying(false); useEditor.setState(showWholeSlide) }}>Show all</button>
     </section>
     {scripted && <p>This slide has {count} scripted steps. Edit them in the deck source.</p>}
     {!scripted && <StepFocus />}
     <div className="step-list">{groups.map((items, n) => <section key={n} className={'step-row' + (over === n ? ' drag-over' : '')}
-      data-step-row={n} aria-label={name(n)} aria-current={n === step ? 'step' : undefined}
+      data-step-row={n} aria-label={name(n)} aria-current={!allSteps && n === step ? 'step' : undefined}
       onDragOver={e => { if (e.dataTransfer.types.includes(format)) { e.preventDefault(); setOver(n) } }}
       onDrop={e => drop(e, n)} onDragEnd={() => setOver(null)}
       onMouseEnter={() => sendToAgent({ type: 'highlight', refs: items.map(el => el.ref) })}

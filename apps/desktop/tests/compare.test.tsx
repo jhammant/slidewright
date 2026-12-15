@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, expect, it, vi } from 'vitest'
 import { Compare } from '../src/renderer/components/Compare'
 import { compareModeKey, percentAt, setCompareMode, useCompareMode, wipeKey } from '../src/renderer/components/compare-state'
-import { lastStep } from '../src/renderer/panels/claude/Review'
 import { isUiKey } from '../src/shared/ui-storage'
 
 const size = { width: 1600, height: 900 }
@@ -36,17 +35,6 @@ it('places the divider under the pointer, clamped to the picture', () => {
 
   // Assert
   expect(positions).toEqual([0, 25, 100])
-})
-
-it('finds the last click step in slide markup', () => {
-  // Arrange
-  const html = '<section class="slide" data-id="a"><p data-s="1" data-s-end="4">x</p><p data-s=\'2\'>y</p></section>'
-
-  // Act
-  const steps = [lastStep(html), lastStep('<section class="slide" data-id="b"></section>')]
-
-  // Assert
-  expect(steps).toEqual([4, 0])
 })
 
 it('shows a wipe by default with the divider in the middle and the labels on their own sides', () => {
