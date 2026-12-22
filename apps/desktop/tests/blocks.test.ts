@@ -12,7 +12,7 @@ import { copySlides } from '../src/main/slide-clipboard'
 const templates = resolve('../../packages/runtime/themes/default/templates.html')
 const slide = '<section class="slide" data-id="calc">\n  <div data-block="cost" data-k="cost"><p>Five people cost 300,000 a year</p></div>\n</section>\n'
 const script = 'deck.block("cost", (el, api) => { el.querySelector("p").textContent = "Live" })\n'
-const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors app://editor"
+const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors app://editor"
 let root: string
 const sessions: DeckSession[] = []
 
@@ -38,7 +38,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-it('serves a deck without embeds with exactly the existing policy and links its block script', async () => {
+it('serves a deck without embeds with the expected asset policy and links its block script', async () => {
   const session = await deck('plain')
 
   const { csp, html } = await page(session, () => ['https://demo.example.com'])

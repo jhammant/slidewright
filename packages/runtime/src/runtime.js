@@ -1287,7 +1287,7 @@
       const parsed = new URL(url)
       const local = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
       if (parsed.username || parsed.password || !(parsed.protocol === 'https:' || (parsed.protocol === 'http:' && local))) return ''
-      return local || /^[a-z0-9.-]+$/.test(parsed.hostname) ? parsed.origin : ''
+      return local || /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(parsed.hostname) ? parsed.origin : ''
     } catch { return '' }
   }
 
@@ -1317,11 +1317,14 @@
         frame.removeAttribute('srcdoc')
         frame.dataset.embedState = 'playing'
       } else if (frame.dataset.embedState !== 'placeholder' || frame.dataset.embedReason !== reason) {
+        frame.setAttribute('sandbox', origin ? 'allow-popups allow-popups-to-escape-sandbox' : '')
         const address = escapeHtml(embed.src)
+        const destination = origin ? '<a href=\'' + escapeHtml(new URL(embed.src).href) + '\' target=_blank rel=noreferrer>' + address + '</a>'
+          : '<span>' + address + '</span>'
         frame.setAttribute('srcdoc', '<!doctype html><meta charset="utf-8"><style>html,body{height:100%;margin:0}body{box-sizing:border-box;' +
           'display:grid;place-content:center;gap:.5em;padding:4%;text-align:center;font:600 max(14px,4vmin)/1.3 system-ui,sans-serif;' +
           'color:#3d4752;background:#eef1f4;border:3px dashed #aab4c0}a{font-weight:400;color:#1f55b3;word-break:break-all}</style>' +
-          '<div>Web page' + (reason ? ' · ' + escapeHtml(reason) : '') + '</div><a href=\'' + address + '\' target=_blank rel=noreferrer>' + address + '</a>')
+          '<div>Web page' + (reason ? ' · ' + escapeHtml(reason) : '') + '</div>' + destination)
         frame.dataset.embedState = 'placeholder'
         frame.dataset.embedReason = reason
       }

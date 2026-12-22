@@ -5,6 +5,7 @@ import type { Workcopy } from './features/claude/workcopy'
 
 import type { DeckSession } from './session'
 import { confined, missing } from './files'
+import { httpsOrigin } from './resource-permissions'
 
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -36,7 +37,7 @@ function fileResponse(path: string, bytes: Uint8Array, headers: Record<string, s
 /** `embeds` returns the origins this computer allows for the deck, out of those it declares. */
 export async function serveDeck(url: string, session: DeckSession | undefined, resources: string, editorOrigin: string, work?: Workcopy,
   thumbnail?: (session: DeckSession, version: string, slide: string) => Promise<Buffer> | undefined,
-  embeds: (declared: string[]) => string[] = () => []) {
+  embeds: (declared: string[]) => string[] = () => [], approvedResources: string[] = []) {
   const parsed = new URL(url)
   if (!session || parsed.host !== session.id || parsed.protocol !== 'deck:') return new Response(null, { status: 404 })
   try {
@@ -44,7 +45,7 @@ export async function serveDeck(url: string, session: DeckSession | undefined, r
     let files = session.previewFiles
     let adapter = session.deck
     let base = '/'
-    const policy = { 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors " + editorOrigin,
+    const policy = { 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'self'; frame-ancestors " + editorOrigin,
       'Cache-Control': 'no-store' }
     if (path.startsWith('__history/')) {
       const [, id, ...parts] = path.split('/')
@@ -73,14 +74,18 @@ export async function serveDeck(url: string, session: DeckSession | undefined, r
     if (path === '__page') {
       const mode = parsed.searchParams.get('mode') || 'present'
       if (mode !== 'present' && mode !== 'edit' && mode !== 'print' && !(mode === 'scroll' && session.dialect.id === 'slidewright')) return new Response(null, { status: 400 })
-      if (session.dialect.id !== 'slidewright') {
-        const origins = (adapter.resourceOrigins ?? []).map(raw => new URL(raw))
-          .filter(u => u.protocol === 'https:' && /^[a-z0-9.-]+$/.test(u.hostname)).map(u => u.origin).join(' ')
-        policy['Content-Security-Policy'] = policy['Content-Security-Policy']
-          .replace("script-src 'self'", "script-src 'self' 'unsafe-inline' " + origins)
-          .replace("style-src 'self'", "style-src 'self' " + origins)
-          .replace("img-src 'self'", "font-src 'self' data: " + origins + "; img-src 'self' " + origins)
-          .replace("media-src 'self'", "media-src 'self' " + origins)
+      const native = session.dialect.id === 'slidewright'
+      // Older versions and Claude's working copy use what was approved for the open deck, and nothing more.
+      const origins = approvedResources.filter(origin => httpsOrigin(origin) === origin &&
+        (native || adapter.resourceOrigins?.includes(origin)))
+      if (!native) policy['Content-Security-Policy'] = policy['Content-Security-Policy'].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+      if (origins.length) {
+        const directives = ['style', 'font', 'img', 'media']
+        if (!native) directives.push('script')
+        for (const kind of directives) {
+          const directive = kind + "-src 'self'"
+          policy['Content-Security-Policy'] = policy['Content-Security-Policy'].replace(directive, directive + ' ' + origins.join(' '))
+        }
       }
       const declared = session.dialect.id === 'slidewright' ? adapter.manifest?.embeds ?? [] : []
       const frames = declared.length ? embeds(declared).filter(origin => declared.includes(origin)) : []

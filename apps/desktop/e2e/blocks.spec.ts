@@ -196,6 +196,42 @@ test.describe('web embeds', () => {
     expect(hosts.length).toBeGreaterThan(0)
   })
 
+  test('opens a placeholder in the browser only after confirming the destination', async ({ editor }) => {
+    const { app, page } = editor
+    const url = 'http://127.0.0.1:' + port + '/demo'
+    await answerPrompts(app, [1, 0, 1])
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = []
+      Object.assign(globalThis, { opened })
+      Object.assign(shell, { openExternal: async (url: string) => { opened.push(url) } })
+    })
+    const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)
+    await page.locator('[data-slide-id="welcome"]').click()
+    await insertEmbed(editor, url)
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    const stage = await windowNamed(app, title + ' - Slides')
+    const link = stage.frameLocator('iframe[data-embed]').getByRole('link', { name: url })
+
+    // Playwright does not allow for the slide's scale inside a frame, so work out where a person would click.
+    const click = async () => {
+      const inner = await link.evaluate(a => { const r = a.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+      const point = await stage.locator('iframe[data-embed]').evaluate((frame: HTMLElement, inner) => {
+        const { x, y, width } = frame.getBoundingClientRect()
+        const scale = width / frame.offsetWidth
+        return { x: x + (frame.clientLeft + inner.x) * scale, y: y + (frame.clientTop + inner.y) * scale }
+      }, inner)
+      await stage.mouse.click(point.x, point.y)
+    }
+
+    await click()
+    await expect.poll(() => asked(app)).toHaveLength(2)
+    expect(await opened()).toEqual([])
+    await click()
+
+    await expect.poll(opened).toEqual([url])
+    expect(hosts).toEqual([])
+  })
+
   test('exports a web page as a placeholder with its address as a link', async ({ editor }) => {
     const { page, app, dir } = editor
     const url = 'http://127.0.0.1:' + port + '/demo'

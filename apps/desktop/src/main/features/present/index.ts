@@ -1,7 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, screen, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen, shell, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { onRoute, readableNotes } from '@slidewright/core'
+import { embedOrigin, onRoute, readableNotes, type ElementInfo } from '@slidewright/core'
 import { PhoneRemote } from './phone'
 import { saveTalk, TalkRecording } from './record'
 import { uiValue } from '../../ui-storage'
@@ -117,6 +117,7 @@ export class PresentationService {
 
 export class Presentations {
   private phone?: PhoneRemote
+  private openingLink = false
   private active?: {
     presenter: BrowserWindow; stage?: BrowserWindow; deck: PresentationDeck; play: PresentationState
     runtimeSteps: Map<string, number>; ready: boolean; stageURL: string; scroll: boolean; loop: boolean
@@ -131,6 +132,8 @@ export class Presentations {
     ink: Map<string, InkStroke>; inkMode: InkMode
   }
   private recording?: TalkRecording
+  /** Requests to present that are still saving the deck, before their windows open. */
+  private saving = new Set<StartOptions>()
   constructor(private editor: () => BrowserWindow, private session: () => DeckSession,
     private rendererURL: string, private preload: string, private reportError: (error: unknown) => void,
     private refreshMenu: () => void, private service: PresentationService,
@@ -219,8 +222,11 @@ export class Presentations {
 
   isPresenter(contents: Electron.WebContents) { return contents === this.active?.presenter.webContents }
 
+  // A window can be gone before its 'closed' event ends the presentation: a deck script may close the Slides
+  // window, for one. Sending to it would throw and leave that clean-up half done.
   private send<K extends keyof PresenterEvents>(event: K, data: PresenterEvents[K]) {
-    this.active?.presenter.webContents.send('sw:presenter:' + event, data)
+    const presenter = this.active?.presenter
+    if (presenter && !presenter.isDestroyed()) presenter.webContents.send('sw:presenter:' + event, data)
   }
   publish() {
     if (!this.active) return
@@ -231,7 +237,8 @@ export class Presentations {
       ...(this.recording && { recording: this.recording.status() }) })
   }
   private toStage(command: PageCommand) {
-    if (this.active?.ready) this.active.stage?.webContents.send('sw:stageControl', command)
+    const stage = this.active?.ready ? this.active.stage : undefined
+    if (stage && !stage.isDestroyed()) stage.webContents.send('sw:stageControl', command)
   }
   private syncStage() {
     const { play, deck } = this.active!
@@ -285,13 +292,26 @@ export class Presentations {
     })
   }
 
+  /** From the moment Record Talk is chosen until the recording has ended one way or another. */
+  private get recordingTalk() {
+    return [...this.saving].some(options => options.record) || (!!this.active?.record && (this.recording?.open ?? true))
+  }
+
   async startPresentation(sessionId: string, options: StartOptions) {
     const session = this.session()
     if (session.id !== sessionId) throw new Error('The active deck has changed')
-    if (options.loopSeconds !== undefined) await session.rememberLoopSeconds(options.loopSeconds)
-    await session.flush()
-    if (this.session() !== session) throw new Error('The active deck has changed')
     const stageRequested = options.scroll || options.loopSeconds !== undefined
+    // Both load the Slides page again, which would end its recording. Saving the loop setting alone does that, so a
+    // request is refused before it saves anything, whichever of the two came first.
+    if (stageRequested && this.recordingTalk) throw new Error('Stop the recording before choosing Scroll View or Play on a Loop.')
+    if (options.record && (this.active || this.saving.size)) throw new Error('End the presentation before recording a talk.')
+    this.saving.add(options)
+    try {
+      if (options.loopSeconds !== undefined) await session.rememberLoopSeconds(options.loopSeconds)
+      await session.flush()
+    } finally { this.saving.delete(options) }
+    // Nothing below waits until the presentation is active, so no other request can come between.
+    if (this.session() !== session) throw new Error('The active deck has changed')
     if (options.record && (this.active || options.rehearse || stageRequested || session.dialect.id !== 'slidewright'))
       throw new Error(this.active ? 'End the presentation before recording a talk.' : 'Only Slidewright decks can record a talk.')
     if (stageRequested && this.active && !this.active.stage) this.destroy()
@@ -379,7 +399,13 @@ export class Presentations {
       }
       if (options.record) {
         this.recording = await TalkRecording.create(session.dir, options.record, command => this.toStage(command), () => this.publish(),
-          message => void dialog.showMessageBox(presenter, { type: 'warning', message: 'The talk could not be recorded', detail: message }))
+          (message, kept) => {
+            if (presenter.isDestroyed()) { this.reportError(new Error(message)); return }
+            void dialog.showMessageBox(presenter, { type: 'warning',
+              message: kept ? 'Recording interrupted' : 'The talk could not be recorded',
+              detail: kept ? message + ' The earlier video is in .slidewright/recordings. Reopen the deck to save it.' : message
+            }).catch(this.reportError)
+          })
       }
       await Promise.all([this.loadStage(), presenter.loadURL(this.presenterURL())])
       if (this.active !== active) return
@@ -576,6 +602,30 @@ export class Presentations {
   }
 
   isStage(contents: Electron.WebContents) { return !!this.active?.stage && contents === this.active.stage.webContents }
+
+  /** A popup request is untrusted. Only a native confirmation can open the exact authored URL. */
+  async openEmbedLink(contents: Electron.WebContents, url: string) {
+    const active = this.active
+    if (!active?.stage || !this.isStage(contents) || this.openingLink || !active.ready) return
+    const frame = contents.focusedFrame
+    if (frame?.url !== 'about:srcdoc' || frame.parent !== contents.mainFrame || 'problem' in embedOrigin(url)) return
+    const session = this.session()
+    if (session.dialect.id !== 'slidewright' || !session.doc.slide(active.play.slideId)) return
+    const matches = ({ tag, attrs, children }: ElementInfo): boolean => {
+      if (tag === 'iframe' && Object.hasOwn(attrs, 'data-embed') && attrs.src && 'origin' in embedOrigin(attrs.src)) {
+        return new URL(attrs.src).href === url
+      }
+      return children.some(matches)
+    }
+    if (!session.doc.elements(active.play.slideId).some(matches)) return
+    this.openingLink = true
+    try {
+      const { response } = await dialog.showMessageBox(active.stage, { type: 'question', message: 'Open this page in your browser?',
+        detail: url, buttons: ['Cancel', 'Open in Browser'], defaultId: 0, cancelId: 0 })
+      if (response === 1 && this.active === active && !active.stage.isDestroyed()) await shell.openExternal(url)
+    } finally { this.openingLink = false }
+  }
+
   /** The Slides window may use the microphone only while it records. */
   recordingAudio(contents: Electron.WebContents) { return this.isStage(contents) && !!this.recording?.open }
 

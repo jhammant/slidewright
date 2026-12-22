@@ -18,6 +18,8 @@ export interface RecordingSettings { microphone?: string; height: 720 | 1080 }
 /** What the Presenter receives. `at` is when main took the snapshot, so the time keeps running between updates. */
 export interface RecordingStatus { phase: RecordingPhase; recordedMs: number; running: boolean; at: number; error?: string }
 
+export const recordingFps = 30
+export const fragmentMs = 1000
 export const recordingHeights = [1080, 720] as const
 
 export function startRecording(): RecordingState {
@@ -44,7 +46,7 @@ export function reduceRecording(state: RecordingState, event: RecordingEvent, no
     case 'started': return state.phase === 'starting' ? { ...state, phase: 'recording', since: now } : state
     case 'paused': return state.phase === 'recording' ? { ...settle(state, now), phase: 'paused' } : state
     case 'resumed': return state.phase === 'paused' ? { ...state, phase: 'recording', since: now } : state
-    case 'stop': return state.phase === 'starting' || state.phase === 'stopping' ? state : { ...settle(state, now), phase: 'stopping' }
+    case 'stop': return state.phase === 'stopping' ? state : { ...settle(state, now), phase: 'stopping' }
     case 'stopped': return { ...settle(state, now), phase: 'stopped' }
     case 'interrupted': return { ...settle(state, now), phase: 'interrupted' }
     case 'failed': return { ...settle(state, now), phase: 'failed', error: event.message }

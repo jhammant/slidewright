@@ -197,16 +197,22 @@ it('plays listed embeds one slide away, shows placeholders elsewhere, and unload
 
   const near = frame('Demo').dataset.embedState
   const unlisted = frame('Other').getAttribute('srcdoc')
+  const unlistedSandbox = frame('Other').getAttribute('sandbox')
   deck.goto('far')
   const far = frame('Demo').getAttribute('srcdoc')
+  const farSandbox = frame('Demo').getAttribute('sandbox')
+  deck.goto('web')
 
   expect(near).toBe('playing')
   expect(frame('Demo').getAttribute('sandbox')).toBe('allow-scripts allow-same-origin')
   expect(frame('Demo').getAttribute('allow')).toBe('')
   expect(unlisted).toContain('Not listed in deck.json')
   expect(unlisted).toContain('https://elsewhere.example.com/')
+  expect(unlistedSandbox).toBe('allow-popups allow-popups-to-escape-sandbox')
   expect(far).toContain('https://demo.example.com/app')
+  expect(farSandbox).toBe('allow-popups allow-popups-to-escape-sandbox')
   expect(frame('Demo').getAttribute('src')).toBe('https://demo.example.com/app')
+  expect(frame('Demo').getAttribute('sandbox')).toBe('allow-scripts allow-same-origin')
 })
 
 it('shows embeds as placeholders with their address in edit and print modes and when the host refuses the origin', () => {
@@ -220,4 +226,19 @@ it('shows embeds as placeholders with their address in edit and print modes and 
   expect(edit.frame('Demo').dataset.embedState).toBe('placeholder')
   expect(print.frame('Demo').getAttribute('srcdoc')).toContain("href='https://demo.example.com/app'")
   expect(live.frame('Demo').getAttribute('srcdoc')).toContain('Not allowed here')
+})
+
+it.each(['http://remote.example/path', 'javascript:alert(1)', 'data:text/html,<b>test</b>', 'https://name:secret@example.com/',
+  'https://*.example.com/', 'https://invalid..example/'])('shows a rejected embed address as text only: %s', src => {
+  const { deck, frame } = page({ mode: 'edit' })
+  const replacement = frame('Demo').cloneNode(false)
+  replacement.setAttribute('src', src)
+  replacement.removeAttribute('data-embed-state')
+  frame('Demo').replaceWith(replacement)
+
+  deck.refresh()
+
+  expect(replacement.getAttribute('srcdoc')).not.toContain('<a ')
+  expect(replacement.getAttribute('srcdoc')).not.toContain('<b>')
+  expect(replacement.getAttribute('sandbox')).toBe('')
 })

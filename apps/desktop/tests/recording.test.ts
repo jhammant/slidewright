@@ -33,6 +33,13 @@ describe('recording state machine', () => {
     expect(recordingOpen(done)).toBe(false)
   })
 
+  it('accepts Stop while microphone startup is still pending', () => {
+    const state = run([['stop', 1000]])
+
+    expect(state.phase).toBe('stopping')
+    expect(recordingOpen(state)).toBe(true)
+  })
+
   it('records an interruption and then ignores whatever the page still reports', () => {
     const state = run([['started', 0], ['paused', 3000], ['interrupted', 4000], ['resumed', 5000], ['stopped', 6000]])
 
@@ -50,7 +57,7 @@ describe('recording state machine', () => {
   it('ignores events that do not apply in the current phase', () => {
     const starting = startRecording()
 
-    expect(run([['paused', 1], ['resumed', 2], ['stop', 3]])).toEqual(starting)
+    expect(run([['paused', 1], ['resumed', 2]])).toEqual(starting)
     expect(run([['started', 0], ['resumed', 4], ['started', 5]])).toEqual(run([['started', 0]]))
   })
 })

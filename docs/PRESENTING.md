@@ -160,16 +160,23 @@ starts from the first slide and plays as usual in the Slides and Presenter windo
   needs no screen-recording permission and records nothing else on your screen.
 - The Presenter shows a red **Recording 0:42** with **Pause** and **Stop**. Nothing of it appears in
   the Slides window or the video. Blanking the Slides window records black.
+  While waiting for the microphone, **Stop** cancels without asking you to save an empty file.
 - **Stop** asks where to save the MP4 video (H.264 with AAC sound), suggesting
   `<deck title> - talk.mp4` in your Movies folder, then offers **Reveal in Finder**. The talk carries
   on, unrecorded, until you end it. **End**, or closing a presentation window, while recording
   finishes the recording first and then asks where to save it.
+- You cannot switch to **Scroll View** or **Play on a Loop** until the recording is stopped, because
+  they load the Slides window again.
 - Cancel the save to keep the recording for later or discard it.
 - If Slidewright quits or the Slides window stops unexpectedly, everything up to the last second is
   kept in the deck's `.slidewright/recordings` folder. The next time you open the deck, Slidewright
-  offers to save it.
-- Not recorded: web pages embedded from other sites (they show as an empty area), sound played by the
-  deck, and the pointer.
+  offers to save it. If recording stops because of a size limit, excessive data rate or disk error, or
+  because a deck script reloads the Slides page, Slidewright warns you and keeps completed fragments in
+  the same folder.
+- Not recorded: web pages embedded from other sites (they show as an empty area), images loaded from
+  other sites (they are blank in the video and, while recording, in the Slides window, even when you
+  allowed the site), sound played by the deck, and the pointer. Keep a slide's images in the deck's
+  `assets/` folder to record them.
 - While recording, a click on the Slides window advances the talk, but links and interactive blocks
   in the slide cannot be clicked there. Use the Presenter, or its current preview for blocks.
 - Recording is for Slidewright decks; decks in other formats can be presented but not recorded.
@@ -192,7 +199,7 @@ Press **D** in the Slides window or the Presenter, click **Draw** in the Present
 
 1. Connect the computer and phone to the same private Wi-Fi or Ethernet subnet. Start the presentation and choose **Phone Remote…** in the Presenter or the **Present** menu.
 2. Choose a network address if the computer has several, then click **Turn On**. macOS may ask you to allow incoming connections. Scan the remote QR code with the phone’s camera, or type the address into its browser.
-3. Use **Next** and **Previous** to move one click step or slide. The phone shows the current and next slide titles, notes and the Presenter’s elapsed time. **Black Screen** blanks the Stage. Tap **Restore Screen** to bring it back. The phone also follows changes made on the Stage or Presenter and reconnects after a network interruption.
+3. Use **Next** and **Previous** to move one click step or slide. The phone shows the current and next slide titles, notes and the Presenter’s elapsed time. **Black Screen** blanks the Stage. Tap **Restore Screen** to bring it back. The phone also follows changes made on the Stage or Presenter and reconnects after a brief interruption on the phone.
 
 Anyone on the same subnet with the remote code can read your notes and control the presentation. Keep this code private. The link uses ordinary HTTP on the selected network, so use a network you trust. Guest networks that isolate devices can prevent phones from connecting.
 
@@ -200,4 +207,4 @@ Anyone on the same subnet with the remote code can read your notes and control t
 
 In the same sheet, turn on **Let the audience follow** and share the **Audience code**. The presenter’s private code folds away. Each audience phone loads the visible slides as a single HTML page. **Stop following** holds the current build. **Follow presenter** catches up immediately. The audience copy omits hidden slides and notes. Live updates keep its route, slide number and build in sync. During a hidden appendix visit the audience stays on its last public slide. Deck formats that cannot export single-file HTML can still use the clicker. Interactive blocks run on each phone on their own, and web pages show as placeholders. The phone remote has no block controls.
 
-The sheet counts open phone connections, including audience devices. Close the sheet to continue presenting. Switch off audience access to revoke its code, or choose **Turn Off** to disconnect every phone. Changing network addresses issues new codes. Ending the talk, closing its deck window or quitting Slidewright closes the listener. Every presentation starts with both links off. A phone that has already loaded the audience deck has received its visible slide content.
+The sheet counts open phone connections, including audience devices. Close the sheet to continue presenting. Switch off audience access to revoke its code, or choose **Turn Off** to disconnect every phone. If the presenting computer disconnects, reconnects or changes network address, the listener closes. On macOS, joining a different network also revokes both codes, even if the address stays the same. Choose **Turn On** again to issue new codes. Ending the talk, closing its deck window or quitting Slidewright closes the listener. Every presentation starts with both links off. A phone that has already loaded the audience deck has received its visible slide content.
