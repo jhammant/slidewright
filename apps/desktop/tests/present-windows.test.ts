@@ -16,6 +16,8 @@ const display = { id: 1, label: 'Projector', workArea: { x: 0, y: 0, width: 1440
 const handlers = new Map<string, (...args: any[]) => unknown>()
 const windows: NativeWindow[] = []
 const confirm = vi.fn(() => 0)
+const askOpen = vi.fn(async () => ({ response: 0 }))
+const openExternal = vi.fn()
 class NativeWindow extends EventEmitter {
   webContents = Object.assign(new EventEmitter(), { mainFrame: { url: '' }, send: vi.fn(), setAudioMuted: vi.fn() })
   destroyed = false
@@ -41,7 +43,8 @@ vi.mock('electron', () => ({
     on: (name: string, fn: () => unknown) => handlers.set(name, fn)
   },
   screen: { getAllDisplays: () => [display], getDisplayMatching: () => display, on: vi.fn() },
-  dialog: { showMessageBoxSync: () => confirm() }
+  dialog: { showMessageBoxSync: () => confirm(), showMessageBox: () => askOpen() },
+  shell: { openExternal: (url: string) => openExternal(url) }
 }))
 
 let session: DeckSession | undefined
@@ -269,4 +272,31 @@ it('accepts jumps from a runtime-generated build and rejects steps above the rep
   await session!.rememberLoopSeconds(3)
   show.report({ type: 'ready' })
   expect(show.stage!.webContents.send.mock.lastCall![1].position.jumpHistory).toEqual([{ id: 'start', step: 4 }])
+})
+
+it('opens only a focused placeholder’s exact slide URL after native confirmation', async () => {
+  const { stage, main, report } = await presentRoute()
+  const origin = 'https://demo.example'
+  const url = origin + '/map?view=1&zoom=2'
+  await session!.insertEmbed('start', url, origin)
+  report({ type: 'ready' })
+  const contents = stage!.webContents as unknown as Electron.WebContents
+  const frame = { url: 'about:srcdoc', parent: contents.mainFrame }
+  Object.assign(contents, { focusedFrame: frame })
+
+  await main.openEmbedLink(contents, 'javascript:alert(1)')
+  await main.openEmbedLink(contents, 'http://remote.example/test')
+  await main.openEmbedLink(contents, url + '&extra=data')
+  await main.openEmbedLink(contents, url)
+  const cancelled = openExternal.mock.calls.length
+  frame.url = origin
+  await main.openEmbedLink(contents, url)
+  frame.url = 'about:srcdoc'
+  askOpen.mockResolvedValueOnce({ response: 1 })
+  await main.openEmbedLink(contents, url)
+
+  expect(cancelled).toBe(0)
+  expect(askOpen).toHaveBeenCalledTimes(2)
+  expect(openExternal).toHaveBeenCalledExactlyOnceWith(url)
+  main.destroy()
 })

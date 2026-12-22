@@ -1,10 +1,11 @@
+import { spawn, type ChildProcess } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { DeckSession } from '../../session'
 import type { LinkStatus } from '../../../shared/presentation'
 import { PresentationLink, type RemoteState, type RemoteCommand } from './link'
 import { audiencePage } from './link-pages'
-import { lanAddresses, selectAddress } from './network'
+import { lanAddresses, networkSignature, selectAddress, type LanAddress } from './network'
 
 /** A trusted exporter gets one revision. Asset references cannot inline private/source files. */
 async function exportAudience(session: DeckSession) {
@@ -35,6 +36,8 @@ async function exportAudience(session: DeckSession) {
 
 export class PhoneRemote {
   private link?: PresentationLink
+  private monitor?: ReturnType<typeof setInterval>
+  private networkChange?: ChildProcess
   private address?: string
   private audienceEnabled = false
   private generation = 0
@@ -52,13 +55,45 @@ export class PhoneRemote {
       audienceError: this.failure })
   }
 
+  private watch(network: LanAddress, link: PresentationLink) {
+    const revoke = () => {
+      if (this.link !== link) return
+      this.stop()
+      this.status()
+    }
+    // macOS can switch Wi-Fi networks between polls with identical interface details. Its notification also
+    // covers unrelated changes, such as a VPN or a projector's dock, so compare the network itself.
+    // Losing the watcher, or not knowing which network this is, revokes the codes.
+    if (process.platform === 'darwin' && network.address !== '127.0.0.1') {
+      const listen = () => {
+        const watcher = this.networkChange = spawn('/usr/bin/notifyutil', ['-q', '-1', 'com.apple.system.config.network_change'], { stdio: 'ignore' })
+        watcher.once('error', revoke)
+        watcher.once('exit', code => {
+          if (this.link !== link) return
+          if (code !== 0) return revoke()
+          // Listen again before reading, so a change during the check is not missed.
+          listen()
+          void Promise.all([original, networkSignature(network.name)]).then(([before, now]) => { if (!before || before !== now) revoke() })
+        })
+      }
+      listen()
+      const original = networkSignature(network.name)
+    }
+    this.monitor = setInterval(() => {
+      const unchanged = this.networks().some(entry => entry.name === network.name && entry.mac === network.mac &&
+        entry.address === network.address && entry.netmask === network.netmask)
+      if (!unchanged) revoke()
+    }, 1000)
+    this.monitor.unref()
+  }
+
   async start(address?: string) {
     const selected = selectAddress(this.networks(), address)
     if (this.link && this.address === selected.address) return
     this.stop()
     this.address = selected.address
     const link = this.link = new PresentationLink(selected, this.state, this.command, () => this.status())
-    try { await link.start() }
+    try { this.watch(selected, link); await link.start() }
     catch {
       if (this.link !== link) return
       this.stop()
@@ -94,6 +129,10 @@ export class PhoneRemote {
     else if (this.link) { this.failure = undefined; this.status() }
   }
   stop() {
+    clearInterval(this.monitor)
+    this.monitor = undefined
+    this.networkChange?.kill()
+    this.networkChange = undefined
     ++this.generation
     this.audienceEnabled = false
     this.failure = undefined

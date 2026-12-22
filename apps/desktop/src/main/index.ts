@@ -386,7 +386,11 @@ async function makeWindow(show = true) {
 }
 
 app.on('web-contents-created', (_e, contents) => {
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  contents.setWindowOpenHandler(({ url, postBody }) => {
+    const owner = documents.all().find(doc => doc.presentation.isStage(contents))
+    if (owner && !postBody) void owner.presentation.openEmbedLink(contents, url).catch(owner.notice)
+    return { action: 'deny' }
+  })
   contents.on('will-frame-navigate', event => {
     // Placeholders for web embeds are srcdoc documents written by the player.
     if (!event.isMainFrame && (event.url === 'about:srcdoc' || documents.all().some(doc =>

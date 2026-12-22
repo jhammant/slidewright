@@ -60,11 +60,13 @@ export function rewriteCss(css: string, resolve: Resolve) {
   return rewriteRefs(css, cssUrls(css), resolve, at => lineAt(css, at))
 }
 
-export async function rewriteSlides(source: string, resolve: Resolve, options: { revealMedia?: boolean } = {}) {
+export async function rewriteSlides(source: string, resolve: Resolve, options: { revealMedia?: boolean; assetsOnly?: boolean } = {}) {
   const edits: Edit[] = []
   async function visit(node: Element, slide?: string) {
     for (const a of node.attrs) {
       const name = a.prefix ? a.prefix + ':' + a.name : a.name
+      // Resource permission prompts must not treat links, embedded pages or scripts as media.
+      if (options.assetsOnly && name !== 'style' && ['a', 'area', 'iframe', 'script'].includes(node.tagName)) continue
       let refs: UrlRef[]
       switch (name.toLowerCase()) {
         case 'style': refs = cssUrls(a.value); break

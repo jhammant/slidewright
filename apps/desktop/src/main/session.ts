@@ -57,6 +57,7 @@ export class DeckSession {
   private templates: { id: string; title: string; classes: string[]; html: string }[] = []
   private thumbnailKeys = new Map<string, string>()
   private thumbBase = ''
+  private approvedResources: string[] = []
   private revision = 0
   private reload = 0
   private closed = false
@@ -204,9 +205,7 @@ export class DeckSession {
     const { newSlideTemplates, ...caps } = deck.capabilities
     const manifest = deck.manifest ?? { format: this.dialect.id, title: deck.title, size: deck.size }
     const routes = deck.routes && validateRoutes(await deck.routes.read())
-    let folio = 0
-    this.thumbnailKeys = new Map(slides.map(slide => [slide.id, createHash('sha256').update(this.thumbBase)
-      .update(JSON.stringify([slide.index, slide.hidden ? null : ++folio])).update(html[slide.id]!).digest('hex')]))
+    this.keyThumbnails(slides)
     this.state = {
       folder: this.dir, id: this.id, revision: ++this.revision, reload: this.reload,
       manifest: routes ? { ...manifest, routes } : manifest,
@@ -252,6 +251,19 @@ export class DeckSession {
     this.state = { ...this.state, revision: ++this.revision, preview: {}, patch: { order: this.state.patch.order, html: {} },
       slides: this.state.slides.map(s => s === slide ? { ...s, stepCount: count } : s) }
     try { this.options.changed?.(this.state) } catch (error) { this.report(error) }
+  }
+
+  private keyThumbnails(slides: DeckState['slides']) {
+    let folio = 0
+    this.thumbnailKeys = new Map(slides.map(slide => [slide.id, createHash('sha256').update(this.thumbBase)
+      .update(JSON.stringify([slide.index, slide.hidden ? null : ++folio, this.approvedResources]))
+      .update(this.previousHtml[slide.id]!).digest('hex')]))
+  }
+
+  /** The sites this open deck may load from. A slide looks different without them, so its thumbnail is another one. */
+  approveResources(origins: string[]) {
+    this.approvedResources = [...origins].sort()
+    this.keyThumbnails(this.state.slides)
   }
 
   thumbnailKey(id: string) { return this.thumbnailKeys.get(id) }

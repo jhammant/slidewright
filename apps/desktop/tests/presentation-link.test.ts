@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { shareHtml } from 'slidewright/decks'
 import { nodeFiles } from '@slidewright/core/node'
 import { PresentationLink, clientLimit, type RemoteState } from '../src/main/features/present/link'
-import { lanAddresses, localPeer, selectAddress } from '../src/main/features/present/network'
+import { lanAddresses, localPeer, parseSignature, selectAddress } from '../src/main/features/present/network'
 import { audiencePage } from '../src/main/features/present/link-pages'
 
 const loopback = { name: 'Loopback', address: '127.0.0.1', netmask: '255.0.0.0' }
@@ -36,12 +36,25 @@ it('offers physical private LANs in a stable order and accepts peers only on the
   const wifi = selectAddress(networks)
 
   expect(networks.map(n => n.name)).toEqual(['en0', 'en4'])
+  expect(wifi.mac).toBe('00:11:22:33:44:55')
   expect(selectAddress(networks, '172.20.4.2').name).toBe('en4')
   expect(() => selectAddress(networks, '0.0.0.0')).toThrow('no longer available')
   expect(() => selectAddress(lanAddresses({ en1: interfaces.en8 }))).toThrow('private Wi-Fi or Ethernet')
   expect(lanAddresses({}, true)).toEqual([loopback])
   expect(localPeer(wifi, '192.168.3.12')).toBe(true)
   for (const peer of ['192.168.4.12', '198.51.100.19', '127.0.0.1', '::1']) expect(localPeer(wifi, peer)).toBe(false)
+})
+
+it('tells networks apart by the router behind the chosen interface', () => {
+  const service = (name: string, signature?: string) => '  State:/Network/Service/' + name + '-service/IPv4 : <dictionary> {\n' +
+    '    Addresses : <array> {\n      0 : 192.168.1.5\n    }\n    ConfirmedInterfaceName : ' + name + '\n    InterfaceName : ' + name + '\n' +
+    (signature ? '    NetworkSignature : ' + signature + '\n    NetworkSignatureHash : <data> 0x00\n' : '') + '  }\n'
+  const home = 'IPv4.Router=192.168.1.1;IPv4.RouterHardwareAddress=00:11:22:33:44:55'
+  const listing = '<dictionary> {\n' + service('en1', 'IPv4.Router=10.0.0.1') + service('utun4') + service('en0', home) + '}\n'
+
+  expect(parseSignature(listing, 'en0')).toBe(home)
+  expect(parseSignature(listing, 'utun4')).toBeUndefined()
+  expect(parseSignature(listing, 'en4')).toBeUndefined()
 })
 
 it('requires exact paths and Host, and limits commands to the remote', async () => {

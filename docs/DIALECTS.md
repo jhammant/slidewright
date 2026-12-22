@@ -40,7 +40,7 @@ export interface DialectDeck {
   slides: { read(): Promise<string>; write(source: string): Promise<void>; watch: string[] }
   /** Assemble the current canonical section.slide fragment with the deck's own runtime and window.deck. */
   page(mode: 'edit' | 'present' | 'print', ctx: { source: string; baseUrl: string; runtimeUrl: string }): Promise<string>
-  /** HTTPS origins needed by linked scripts, styles or media in the sandboxed page. */
+  /** Exact HTTPS origins needed by linked scripts, styles or media. Each requires approval when the deck opens. */
   resourceOrigins?: string[]
   /** Rewrite a slide for display only. */
   previewHtml?(slideHtml: string): string

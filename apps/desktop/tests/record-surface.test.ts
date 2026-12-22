@@ -41,3 +41,32 @@ it('keeps drawing the recording after a frame drawn before the deck was first pa
   expect(drawn).toEqual([main.parentElement])
   expect(frames).toHaveLength(1)
 })
+
+it('cancels a pending microphone start and stops its tracks without starting a recorder', async () => {
+  // Arrange: microphone permission is still pending when the presenter chooses Stop.
+  history.replaceState(null, '', '/?record=1920x1080')
+  const track = { stop: vi.fn() }
+  let grant!: (stream: MediaStream) => void
+  const getUserMedia = vi.fn(() => new Promise<MediaStream>(resolve => { grant = resolve }))
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+  const Recorder = Object.assign(vi.fn(), { isTypeSupported: () => true })
+  vi.stubGlobal('MediaRecorder', Recorder)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    fillRect: vi.fn(), drawElementImage: vi.fn()
+  } as unknown as CanvasRenderingContext2D)
+  vi.stubGlobal('requestAnimationFrame', vi.fn())
+  const main = document.createElement('main')
+  document.body.append(main)
+  const report = vi.fn()
+  const command = recordingSurface(main, report)!
+
+  // Act
+  command({ type: 'record', action: 'start' })
+  command({ type: 'record', action: 'stop' })
+  grant({ getAudioTracks: () => [track], getTracks: () => [track] } as unknown as MediaStream)
+  await vi.waitFor(() => expect(track.stop).toHaveBeenCalledOnce())
+
+  // Assert
+  expect(Recorder).not.toHaveBeenCalled()
+  expect(report).toHaveBeenCalledWith({ type: 'recording', event: 'stopped' })
+})

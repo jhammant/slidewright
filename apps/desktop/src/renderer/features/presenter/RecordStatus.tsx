@@ -13,6 +13,6 @@ export function RecordStatus({ status, now, command }: { status?: RecordingStatu
     <span role="status">{label} <time>{stopwatch(ms)}</time></span>
     <button disabled={busy} onClick={() => command({ type: 'record', action: status.phase === 'paused' ? 'resume' : 'pause' })}>
       {status.phase === 'paused' ? 'Resume' : 'Pause'}</button>
-    <button disabled={busy} onClick={() => command({ type: 'record', action: 'stop' })}>Stop</button>
+    <button disabled={status.phase === 'stopping'} onClick={() => command({ type: 'record', action: 'stop' })}>Stop</button>
   </div>
 }

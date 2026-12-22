@@ -17,7 +17,7 @@ const area = { x: 0, y: 0, width: 1600, height: 1000 }
 const captures = vi.hoisted(() => vi.fn((_url: string) => new Promise<void>(() => {})))
 let items: unknown[] = []
 vi.mock('electron', () => ({
-  dialog: { showOpenDialog: vi.fn(), showSaveDialog: vi.fn() },
+  dialog: { showOpenDialog: vi.fn(), showSaveDialog: vi.fn(), showMessageBox: vi.fn() },
   ClipboardItem: class {
     constructor(private data: Record<string, string>) {}
     get types() { return Object.keys(this.data) }
@@ -134,7 +134,7 @@ function document(open: (path: string) => Promise<void> = async () => {}) {
   const resources = resolve('../../packages')
   const service = new PresentationService(vi.fn(), vi.fn())
   const window = { webContents: { session: {}, send: vi.fn(), on: vi.fn(), isCrashed: () => false }, getChildWindows: () => [], once: vi.fn(), removeListener: vi.fn(),
-    isDestroyed: () => destroyed, destroy: vi.fn(() => { destroyed = true }), getBounds: () => area, getNormalBounds: () => area,
+    isVisible: () => false, show: vi.fn(), isDestroyed: () => destroyed, destroy: vi.fn(() => { destroyed = true }), getBounds: () => area, getNormalBounds: () => area,
     setResizable: vi.fn(), setMinimumSize: vi.fn(), setBounds: vi.fn(), setRepresentedFilename: vi.fn(),
     setDocumentEdited: vi.fn(), setTitle: vi.fn() }
   const doc = new DocumentWindow(window as unknown as BrowserWindow, { resources, profile, preload: '', pdfPreload: '',
@@ -279,4 +279,62 @@ it('queues a Finder import behind a File menu PDF render and continues after the
     expect(opened.mock.calls.flat()).toEqual([destination])
     expect(await readFile(join(destination, 'slides.html'), 'utf8')).toContain('Look ahead.')
   } finally { render.mockRestore(); await doc.close() }
+})
+
+it('scopes asset consent to the open document and asks again after reopening', async () => {
+  const dir = join(profile, 'deck')
+  const templates = resolve('../../packages/runtime/themes/default/templates.html')
+  const first = document(), second = document()
+  const prompt = vi.mocked(dialog.showMessageBox).mockClear()
+    .mockResolvedValueOnce({ response: 2, checkboxChecked: false })
+    .mockResolvedValueOnce({ response: 0, checkboxChecked: false })
+  await copySample(dir)
+  await writeFile(join(dir, 'deck.css'), '.slide { background-image: url(https://images.example/map.png) }')
+  const policy = async (doc: DocumentWindow) => {
+    const page = await doc.serve('deck://' + doc.session!.id + '/__page')
+    return page.headers.get('Content-Security-Policy')
+  }
+
+  try {
+    await first.doc.open(dir, [slidewright(templates)])
+    const granted = await policy(first.doc)
+    const loaded = first.doc.session!.thumbnailKey('welcome')
+    await first.doc.close()
+    await second.doc.open(dir, [slidewright(templates)])
+    const refused = await policy(second.doc)
+    const blocked = second.doc.session!.thumbnailKey('welcome')
+
+    expect(first.window.show).toHaveBeenCalledOnce()
+    expect(prompt).toHaveBeenCalledTimes(2)
+    expect(prompt).toHaveBeenCalledWith(first.window, expect.objectContaining({
+      message: expect.stringContaining('https://images.example'), defaultId: 0, cancelId: 0 }))
+    expect(granted).toContain("img-src 'self' https://images.example")
+    expect(refused).not.toContain('https:')
+    // The same slide looks different, so neither window may show the other's cached thumbnail.
+    expect([loaded, blocked]).toEqual([expect.any(String), expect.any(String)])
+    expect(blocked).not.toBe(loaded)
+  } finally { await first.doc.close(); await second.doc.close() }
+})
+
+it('dismisses the asset question and releases the deck when its window closes', async () => {
+  const dir = join(profile, 'deck')
+  const { doc, window } = document()
+  await copySample(dir)
+  await writeFile(join(dir, 'deck.css'), '.slide { background-image: url(https://images.example/map.png) }')
+  const released = vi.spyOn(DeckSession.prototype, 'close')
+  const prompt = vi.mocked(dialog.showMessageBox).mockClear()
+  // As Electron does, an aborted question answers as if it was cancelled.
+  prompt.mockImplementationOnce((async (_parent: BrowserWindow, { signal }: Electron.MessageBoxOptions) => new Promise(resolve =>
+    signal!.addEventListener('abort', () => resolve({ response: 0, checkboxChecked: false })))) as never)
+
+  try {
+    const opening = doc.open(dir, [slidewright(resolve('../../packages/runtime/themes/default/templates.html'))])
+    await vi.waitFor(() => expect(prompt).toHaveBeenCalledOnce())
+    await doc.close()
+    await opening
+
+    expect(window.destroy).toHaveBeenCalledOnce()
+    expect(released).toHaveBeenCalledOnce()
+    expect(doc.session).toBeUndefined()
+  } finally { released.mockRestore() }
 })

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { RecordStatus } from '../src/renderer/features/presenter/RecordStatus'
 import { Presenter } from '../src/renderer/features/presenter/Presenter'
 import { initialState, reducePresentation } from '../src/shared/presentation-state'
 import type { ConsoleState, PresentationDeck, PresenterAPI, PresenterCommand, PresenterEvents } from '../src/shared/presentation'
@@ -54,4 +55,31 @@ it('uses the rehearsal console to advance, preserve scrolled notes, jump and adj
   expect(screen.getByLabelText('Current slide').textContent).toBe('last/0')
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(command).toHaveBeenLastCalledWith({ type: 'end', confirm: true })
+})
+
+it('lets the speaker stop while waiting for the microphone, with Pause disabled', () => {
+  const command = vi.fn()
+  const status = { phase: 'starting' as const, recordedMs: 0, running: false, at: 0 }
+  const view = render(<RecordStatus status={status} now={1} command={command} />)
+  const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+  fireEvent.click(button('Stop'))
+
+  expect(button('Pause').disabled).toBe(true)
+  expect(command).toHaveBeenCalledExactlyOnceWith({ type: 'record', action: 'stop' })
+  view.rerender(<RecordStatus status={{ ...status, phase: 'stopping' }} now={2} command={command} />)
+  expect(button('Stop').disabled).toBe(true)
+})
+
+it('revokes phone access on disconnect or reconnect and removes both listeners on close', () => {
+  const command = vi.fn(async () => {})
+  Object.assign(window, { presenter: { command, connect: async () => {}, on: () => () => {} } })
+  const view = render(<Presenter />)
+
+  window.dispatchEvent(new Event('offline'))
+  window.dispatchEvent(new Event('online'))
+  view.unmount()
+  window.dispatchEvent(new Event('online'))
+
+  expect(command.mock.calls).toEqual([[{ type: 'link', action: 'stop' }], [{ type: 'link', action: 'stop' }]])
 })

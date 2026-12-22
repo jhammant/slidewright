@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { posix } from 'node:path'
 import { DeckDoc, lintSlides, type DeckFiles, type ElementInfo } from '@slidewright/core'
 import type { Dialect } from '../../shared/dialect'
+import { httpsOrigin } from '../resource-permissions'
 import shim from './reveal-runtime.js?raw'
 
 const prefix = '<section class="slide" data-id="document">'
@@ -209,9 +210,7 @@ export const revealjs: Dialect = {
     const parsed = await inspectFile()
     const links = parsed.nodes.flatMap(n => [n.attrs.src, n.tag === 'link' ? n.attrs.href : '', n.attrs.poster,
       n.attrs['data-src'], n.attrs['data-background-image'], n.attrs['data-background-video']]).filter((s): s is string => !!s)
-    const origins = links.flatMap(link => {
-      try { const url = new URL(link); return url.protocol === 'https:' ? [url.origin] : [] } catch { return [] }
-    })
+    const origins = links.flatMap(link => httpsOrigin(link) ?? [])
     const standalone = links.every(url => url.startsWith('data:')) && !parsed.nodes.some(n =>
       n.attrs.srcset || /(?:url\(\s*['"]?(?!data:)|@import)/i.test(n.attrs.style ?? (n.tag === 'style' ? parsed.raw(n) : '')))
     const read = async () => (await inspectFile()).source

@@ -228,7 +228,7 @@ deck.block('tide-count', (element, api) => {
   writer wins. A relayed state calls `onState` without echoing back.
 - A block works **only inside its own element**: no changes to other elements, `document`,
   the slide or `deck`, beyond the `api` calls. Build controls from text and DOM calls rather
-  than HTML strings. Deck scripts cannot reach the network (the app's page policy blocks it).
+  than HTML strings. The desktop app blocks network requests from deck scripts except through approved resources (section 4).
 - Clicks, keys and focus inside a block operate the block and never advance the slide.
   Escape returns focus to the deck.
 - A block that throws during setup keeps its static markup, gets `data-block-error` with the
@@ -250,7 +250,8 @@ A **web embed** shows a live page from another site:
   popups), an empty `allow` and `referrerpolicy="no-referrer"` when it plays one.
 - It loads when its slide is one slide away and unloads two slides later. Elsewhere, when the
   origin is not listed or refused, offline, in edit mode and in every export, the frame shows
-  a placeholder with the address as a link.
+  a placeholder with the address as a link. Invalid addresses appear as plain text. In the desktop
+  Slides window, a valid link asks before opening the address in your browser.
 
 ### 3.7 Lens layers
 
@@ -359,7 +360,11 @@ in the slide:
   Listen for the runtime's events on `document` (they bubble) and not on individual slides:
   an editor may replace a slide's element when its source changes.
 - Asset URLs are relative to the deck folder (`assets/photo.jpg`). Absolute `https:` URLs are
-  allowed but make the deck depend on the network.
+  allowed but make the deck depend on the network. The desktop app asks about each HTTPS asset
+  origin when opening a deck. Only allow sites you trust with slide content and speaker notes.
+  Approval lasts until the deck closes and is separate from permission to show an embedded page.
+  Reopen the deck to review new origins. Remote scripts and direct network connections stay blocked
+  for Slidewright decks.
 
 ## 5. The assembled page and the runtime contract
 

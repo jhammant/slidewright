@@ -1,7 +1,8 @@
+import { execFile } from 'node:child_process'
 import { isIPv4 } from 'node:net'
 import { networkInterfaces } from 'node:os'
 
-export interface LanAddress { name: string; address: string; netmask: string }
+export interface LanAddress { name: string; address: string; netmask: string; mac?: string }
 const loopback = { name: 'Loopback', address: '127.0.0.1', netmask: '255.0.0.0' }
 
 function privateAddress(ip: string) {
@@ -17,7 +18,7 @@ export function lanAddresses(interfaces = networkInterfaces(), testMode = false)
     for (const entry of entries ?? []) {
       if (entry.family !== 'IPv4' || entry.internal || !privateAddress(entry.address) ||
         !isIPv4(entry.netmask) || ['0.0.0.0', '255.255.255.255'].includes(entry.netmask)) continue
-      result.push({ name, address: entry.address, netmask: entry.netmask })
+      result.push({ name, address: entry.address, netmask: entry.netmask, mac: entry.mac })
     }
   }
   const preferred = (name: string) => /^(en0|wi-fi|wl)/i.test(name) ? 0 : 1
@@ -30,6 +31,22 @@ export function selectAddress(addresses: LanAddress[], requested?: string) {
   const selected = requested === undefined ? addresses[0] : addresses.find(entry => entry.address === requested)
   if (!selected) throw new Error('That network address is no longer available.')
   return selected
+}
+
+/** Read an interface's network signature out of `scutil`'s listing of the active network services. */
+export function parseSignature(listing: string, name: string) {
+  const field = (service: string, key: string) => new RegExp('^ +' + key + ' : (.+)$', 'm').exec(service)?.[1]
+  return listing.split(/^ +State:/m).filter(service => field(service, 'InterfaceName') === name)
+    .map(service => field(service, 'NetworkSignature')).filter(Boolean).sort().join(' ') || undefined
+}
+
+/** What macOS calls the network an interface is on: the router's address and hardware address. */
+export function networkSignature(name: string) {
+  return new Promise<string | undefined>(resolve => {
+    const child = execFile('/usr/sbin/scutil', { timeout: 2000 }, (error, stdout) => resolve(error ? undefined : parseSignature(stdout, name)))
+    child.stdin?.on('error', () => {})
+    child.stdin?.end('show State:/Network/Service/[^/]+/IPv4 pattern\n')
+  })
 }
 
 export function localPeer(network: LanAddress, peer = '') {

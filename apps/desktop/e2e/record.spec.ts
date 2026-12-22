@@ -66,7 +66,7 @@ function videoSize(bytes: Buffer) {
 async function recordTalk({ page, app }: Fixture, size: RegExp = /^1080p/) {
   await clickMenu(app, 'recordTalk')
   const sheet = page.getByRole('dialog', { name: 'Record Talk' })
-  await expect(sheet.getByText(/^Not recorded:/)).toHaveText('Not recorded: pages embedded from other sites, sound played by the deck and the pointer.')
+  await expect(sheet.getByText(/^Not recorded:/)).toHaveText('Not recorded: pages and images from other sites, sound played by the deck and the pointer.')
   const radio = sheet.getByRole('radio', { name: size })
   await radio.check()
   const [, width, height] = /\((\d+) × (\d+)\)/.exec((await radio.evaluate(el => el.closest('label')!.textContent))!)!

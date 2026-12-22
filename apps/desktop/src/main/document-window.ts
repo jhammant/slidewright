@@ -21,6 +21,7 @@ import { historyFeature } from './features/history/commands'
 import { Presentations, type PresentationService } from './features/present'
 import { readContent, copyToClipboard, hasDeckContent } from './system-clipboard'
 import { serveDeck } from './protocol'
+import { approveResources } from './resource-permissions'
 import { embedOrigin, type Op } from '@slidewright/core'
 import { askForEmbeds, type EmbedPermissions } from './features/embeds/permissions'
 import type { MediaRule } from './features/present/media'
@@ -53,6 +54,9 @@ interface Services {
 export class DocumentWindow {
   session?: DeckSession
   private thumbs?: Thumbnailer
+  private approvedResources: string[] = []
+  /** Closes the question about a deck's resources when its window closes. */
+  private asking?: AbortController
   private saving = false
   private stylesDraft = false
   private readonly edits = new FocusedEdits()
@@ -135,7 +139,7 @@ export class DocumentWindow {
     const session = this.claude.renderSession(url.host) ?? this.session
     return serveDeck(raw, session, this.services.resources, this.services.origin,
       this.claude.work(url.pathname.split('/')[2], url.host), this.history.thumbnail,
-      declared => session ? this.services.embeds.allowed(session.dir, declared) : [])
+      declared => session ? this.services.embeds.allowed(session.dir, declared) : [], session === this.session ? this.approvedResources : [])
   }
   /** A frame inside one of this deck's pages may show an allowed web page, and that page's own frames. */
   canEmbed(contents: Electron.WebContents, frame: Electron.WebFrameMain | null | undefined, url: URL) {
@@ -189,6 +193,23 @@ export class DocumentWindow {
     // An open can finish after Quit timed out waiting for it, or after a close was refused.
     if (this.closeTask) await this.closeTask
     if (editor.isDestroyed()) { await next.close(); return }
+    const { signal } = this.asking = new AbortController()
+    this.approvedResources = await approveResources(next, async origin => {
+      if (editor.isDestroyed() || this.closing) return 'stop'
+      // A newly created document can still be hidden. Show it before attaching a modal sheet.
+      if (!editor.isVisible()) editor.show()
+      const { response } = await dialog.showMessageBox(editor, {
+        signal, type: 'warning', message: 'Allow this deck to load resources from ' + origin + '?',
+        detail: 'While this deck is open, its scripts could send slide content and speaker notes to this site.' +
+          (next.dialect.id === 'slidewright' ? '' : ' This format can also run scripts from the site.'),
+        buttons: ['Block All Remaining', 'Block This Site', 'Allow This Site'], defaultId: 0, cancelId: 0 })
+      return response === 2 ? 'allow' : response === 1 ? 'deny' : 'stop'
+    }).catch(error => { this.notice(error); return [] })
+    this.asking = undefined
+    // The window can also close while the question is open.
+    if (this.closeTask) await this.closeTask
+    if (editor.isDestroyed()) { await next.close(); return }
+    next.approveResources(this.approvedResources)
     this.session = next
     this.thumbs = new Thumbnailer(next, this.notice, editor.webContents.session)
     await restoreWindow(editor, services.profile, next.dir, cascade)
@@ -372,6 +393,7 @@ export class DocumentWindow {
       if (answer.response !== 1) return false
     }
     if (!this.presentation.stop()) return false
+    this.asking?.abort()
     if (this.session && !editor.webContents.isCrashed()) {
       await this.edits.finish(token => this.send('finishEdits', token), true)
     }

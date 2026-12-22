@@ -42,8 +42,17 @@ export function Presenter() {
       api.on('state', value => { setConsole(value); setNow(Date.now()) }), api.on('thumbs', setThumbs), api.on('blockState', setBlockState),
       api.on('ink', change => relay.receive(change)), api.on('inkMode', setInkMode)]
     void api.connect().catch(e => setError(String(e)))
+    // A disconnect and reconnect can leave the same LAN address between main's polls.
+    const revoke = () => command({ type: 'link', action: 'stop' })
+    window.addEventListener('offline', revoke)
+    window.addEventListener('online', revoke)
     const interval = window.setInterval(() => setNow(Date.now()), 500)
-    return () => { off.forEach(fn => fn()); clearInterval(interval) }
+    return () => {
+      window.removeEventListener('offline', revoke)
+      window.removeEventListener('online', revoke)
+      off.forEach(fn => fn())
+      clearInterval(interval)
+    }
   }, [api])
   // Read through a ref: re-running the key effect when a jump lands would drop a half-typed slide number.
   const backTarget = useRef<string | undefined>(undefined)

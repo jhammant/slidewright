@@ -1,17 +1,20 @@
 import { app, dialog, shell, type BrowserWindow, type MessageBoxOptions, type SaveDialogOptions } from 'electron'
-import { closeSync, openSync, statSync, writeSync } from 'node:fs'
+import { closeSync, ftruncateSync, openSync, writeSync } from 'node:fs'
 import { copyFile, mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { PageReport, RecordCommand } from '../../../shared/presentation'
-import { keptTalkDate, keptTalkName, recordingOpen, recordingStatus, reduceRecording, startRecording, talkFileName,
+import { fragmentMs, keptTalkDate, keptTalkName, recordingFps, recordingOpen, recordingStatus, reduceRecording, startRecording, talkFileName,
   type RecordingEvent, type RecordingSettings } from '../../../shared/recording'
 
 /** Kept recordings: interrupted talks, and finished ones the speaker chose to keep for later. */
 export const keptFolder = (deckDir: string) => join(deckDir, '.slidewright', 'recordings')
-/** A file holding only the MP4 header has no picture worth keeping. */
+/** A page lost during startup can leave just the MP4 header. */
 const emptyRecording = 4096
 /** How long Stop or End waits for the Slides window to hand over the last second of video. */
 const handOverMs = 3000
+/** The largest fragment, and the most video accepted for each second since the page was asked to record. */
+const recordChunkLimit = 16 * 1024 * 1024
+const recordSizeLimit = 16 * 1024 * 1024 * 1024
 
 /**
  * One recording of a talk. The Slides window records; this writes what it hands over straight into
@@ -20,18 +23,22 @@ const handOverMs = 3000
 export class TalkRecording {
   private state = startRecording()
   private fd?: number
+  private written = 0
+  private writes = 0
+  /** When the page was last asked to record. Until then it has nothing to hand over. */
+  private requestedAt?: number
   private settle!: (file: string | undefined) => void
   /** The closed file once the page has handed over the last of the video, or undefined if it did not. */
   readonly finished = new Promise<string | undefined>(resolve => { this.settle = resolve })
 
   private constructor(readonly file: string, private settings: RecordingSettings, private toPage: (command: RecordCommand) => void,
-    private changed: () => void, private failed: (message: string) => void) {}
+    private changed: () => void, private warn: (message: string, kept?: boolean) => void) {}
 
   static async create(deckDir: string, settings: RecordingSettings, toPage: (command: RecordCommand) => void,
-    changed: () => void, failed: (message: string) => void) {
+    changed: () => void, warn: (message: string, kept?: boolean) => void) {
     const folder = keptFolder(deckDir)
     await mkdir(folder, { recursive: true })
-    const recording = new TalkRecording(join(folder, keptTalkName(new Date())), settings, toPage, changed, failed)
+    const recording = new TalkRecording(join(folder, keptTalkName(new Date())), settings, toPage, changed, warn)
     recording.fd = openSync(recording.file, 'wx')
     return recording
   }
@@ -39,9 +46,14 @@ export class TalkRecording {
   get open() { return recordingOpen(this.state) }
   status(now = Date.now()) { return recordingStatus(this.state, now) }
 
+  /** The Slides page has loaded. It loads again if a deck script reloads it, and the new page knows nothing of the recording. */
   begin() {
+    const { phase } = this.state
+    if (phase === 'recording' || phase === 'paused') return this.fail('The Slides window loaded its page again.')
+    if (phase !== 'starting') return
     const { microphone } = this.settings
-    if (this.state.phase === 'starting') this.toPage({ type: 'record', action: 'start', ...(typeof microphone === 'string' && microphone && { microphone: microphone.slice(0, 200) }) })
+    this.requestedAt = performance.now()
+    this.toPage({ type: 'record', action: 'start', ...(typeof microphone === 'string' && microphone && { microphone: microphone.slice(0, 200) }) })
   }
 
   private update(event: RecordingEvent) {
@@ -51,41 +63,87 @@ export class TalkRecording {
   }
 
   private close() {
-    if (this.fd === undefined) return
-    closeSync(this.fd)
+    const fd = this.fd
     this.fd = undefined
+    if (fd === undefined) return true
+    try { closeSync(fd); return true }
+    catch { return false }
+  }
+
+  /** Only complete fragments count. Remove an empty file before any save prompt can run. */
+  private finish(save: boolean, minimumBytes = 0) {
+    if (this.written > minimumBytes) {
+      this.settle(save ? this.file : undefined)
+      return this.file
+    }
+    void rm(this.file, { force: true }).catch(() => this.warn('Could not remove the empty recording.'))
+      .finally(() => this.settle(undefined))
+    return undefined
+  }
+
+  private fail(message: string) {
+    if (!this.open) return
+    this.update(this.written ? { type: 'interrupted' } : { type: 'failed', message })
+    this.toPage({ type: 'record', action: 'stop' })
+    if (!this.close()) message += ' The recording file could not be closed.'
+    const kept = this.finish(false)
+    this.warn(message, !!kept)
+  }
+
+  /**
+   * Every fragment the page hands over belongs in the file, whatever phase main is in: the page's reports can queue
+   * while a question blocks this process, so a Stop here may be ahead of the page's 'started', and a skipped fragment
+   * would damage the video.
+   */
+  private write(bytes: Uint8Array, requestedAt: number) {
+    if (this.fd === undefined || !(bytes instanceof Uint8Array) || !bytes.byteLength) return
+    const size = bytes.byteLength
+    if (size > recordChunkLimit || this.written > recordSizeLimit - size) return this.fail('Recording stopped at its size limit.')
+
+    // The recorder emits once a second. Bound both large bursts and a flood of tiny synchronous writes. The
+    // allowance builds up from the start request, not per second of arrival: while a question such as "End this
+    // presentation?" blocks this process, fragments (and even 'started') queue and then arrive all at once.
+    const allowance = 1 + (performance.now() - requestedAt) / fragmentMs
+    if (this.written + size > recordChunkLimit * allowance || this.writes >= recordingFps * allowance) {
+      return this.fail('Recording stopped because data arrived too quickly.')
+    }
+    try {
+      if (writeSync(this.fd, bytes) !== size) throw new Error('Incomplete recording fragment')
+    } catch {
+      // A short write can leave a truncated MP4 box after the last complete fragment.
+      try { ftruncateSync(this.fd, this.written) }
+      catch { return this.fail('Could not write the recording. The final fragment may be incomplete.') }
+      return this.fail('Could not write the recording. Check the available disk space.')
+    }
+    this.writes++
+    this.written += size
   }
 
   report(message: PageReport) {
-    if (message.type === 'recordData') {
-      if (this.fd !== undefined && this.open && message.bytes instanceof Uint8Array) writeSync(this.fd, message.bytes)
-      return
-    }
+    if (!this.open || this.requestedAt === undefined) return
+    if (message.type === 'recordData') return this.write(message.bytes, this.requestedAt)
     if (message.type !== 'recording') return
-    if (message.event === 'failed') {
-      const text = typeof message.message === 'string' ? message.message.slice(0, 300) : 'Recording failed.'
-      if (!this.open) return
-      this.update({ type: 'failed', message: text })
-      this.close()
-      void rm(this.file, { force: true })
-      this.settle(undefined)
-      this.failed(text)
-      return
-    }
-    this.update({ type: message.event })
-    if (message.event === 'stopped') {
-      this.close()
-      this.settle(this.file)
+    switch (message.event) {
+      case 'failed':
+        return this.fail(typeof message.message === 'string' ? message.message.slice(0, 300) : 'Recording failed.')
+      case 'started': case 'paused': case 'resumed':
+        this.update({ type: message.event })
+        return
+      case 'stopped':
+        if (!this.close()) return this.fail('Could not close the recording file.')
+        this.update({ type: 'stopped' })
+        this.finish(true)
     }
   }
 
   command(action: 'pause' | 'resume') {
-    if (this.open) this.toPage({ type: 'record', action })
+    if (this.state.phase === (action === 'pause' ? 'recording' : 'paused')) this.toPage({ type: 'record', action })
   }
 
   /** Ask the page to stop and wait for the last of the video. A page that does not answer is treated as interrupted. */
   stop() {
-    if (!this.open) return this.finished
+    if (!this.open || this.state.phase === 'stopping') return this.finished
+    if (this.requestedAt === undefined) { this.interrupt(); return this.finished }
     this.update({ type: 'stop' })
     this.toPage({ type: 'record', action: 'stop' })
     const timer = setTimeout(() => this.interrupt(), handOverMs)
@@ -95,12 +153,10 @@ export class TalkRecording {
   /** The page went away. Returns the kept file, or undefined when nothing worth keeping was recorded. */
   interrupt() {
     if (!this.open) return undefined
+    this.toPage({ type: 'record', action: 'stop' })
     this.update({ type: 'interrupted' })
-    this.close()
-    this.settle(undefined)
-    if ((statSync(this.file, { throwIfNoEntry: false })?.size ?? 0) > emptyRecording) return this.file
-    void rm(this.file, { force: true })
-    return undefined
+    if (!this.close()) this.warn('Could not close the recording file.')
+    return this.finish(false, emptyRecording)
   }
 }
 

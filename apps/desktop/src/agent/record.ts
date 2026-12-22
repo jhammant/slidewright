@@ -1,3 +1,4 @@
+import { fragmentMs, recordingFps } from '../shared/recording'
 import type { PageReport, RecordCommand } from '../shared/presentation'
 
 /** HTML-in-canvas (Chromium's CanvasDrawElement): the canvas paints its laid-out child on request. */
@@ -13,11 +14,12 @@ function microphoneProblem(error: unknown) {
 }
 
 /** The microphone whose name the editor chose, or the system default when it is not connected. */
-async function microphone(name?: string) {
+async function microphone(name: string | undefined, cancelled: () => boolean) {
   const devices = navigator.mediaDevices
   let audio: MediaTrackConstraints | boolean = true
   if (name) {
     const list = await devices.enumerateDevices().catch(() => [])
+    if (cancelled()) return undefined
     const match = list.find(d => d.kind === 'audioinput' && d.deviceId !== 'default' && (d.label === name || d.label.startsWith(name + ' (')))
     if (match) audio = { deviceId: { exact: match.deviceId } }
   }
@@ -88,22 +90,45 @@ export function recordingSurface(main: HTMLElement, report: (message: PageReport
 
   let recorder: MediaRecorder | undefined
   let stream: MediaStream | undefined
+  let starting = false
+  let cancelled = false
+  let stopReported = false
   let handOver = Promise.resolve()
   const send = (message: PageReport) => { handOver = handOver.then(() => report(message)) }
+  const stopped = () => {
+    if (stopReported) return
+    stopReported = true
+    stream?.getTracks().forEach(track => track.stop())
+    stream = undefined
+    recorder = undefined
+    send({ type: 'recording', event: 'stopped' })
+  }
 
   async function start(microphoneName?: string) {
-    if (recorder || stream) return
+    if (recorder || stream || starting || cancelled) return
     if (!drawable) { report({ type: 'recording', event: 'failed', message: 'This copy of Slidewright cannot record the slides.' }); return }
     const mimeType = mimeTypes.find(type => MediaRecorder.isTypeSupported(type))
     if (!mimeType) { report({ type: 'recording', event: 'failed', message: 'This computer cannot record MP4 video.' }); return }
-    let sound: MediaStream
-    try { sound = await microphone(microphoneName) }
-    catch (error) { report({ type: 'recording', event: 'failed', message: microphoneProblem(error) }); return }
-    stream = canvas.captureStream(30)
+    starting = true
+    let sound: MediaStream | undefined
+    try { sound = await microphone(microphoneName, () => cancelled) }
+    catch (error) {
+      starting = false
+      if (cancelled) stopped()
+      else report({ type: 'recording', event: 'failed', message: microphoneProblem(error) })
+      return
+    }
+    starting = false
+    if (cancelled || !sound) {
+      sound?.getTracks().forEach(track => track.stop())
+      stopped()
+      return
+    }
+    stream = canvas.captureStream(recordingFps)
     for (const track of sound.getAudioTracks()) stream.addTrack(track)
     const options = { mimeType, videoBitsPerSecond: height >= 1080 ? 8_000_000 : 5_000_000, audioBitsPerSecond: 128_000,
       // A key frame each second lets the MP4 arrive in one-second fragments.
-      videoKeyFrameIntervalDuration: 1000 }
+      videoKeyFrameIntervalDuration: fragmentMs }
     const active = recorder = new MediaRecorder(stream, options)
     active.ondataavailable = event => {
       if (event.data.size) handOver = handOver.then(async () => report({ type: 'recordData', bytes: new Uint8Array(await event.data.arrayBuffer()) }))
@@ -111,13 +136,8 @@ export function recordingSurface(main: HTMLElement, report: (message: PageReport
     active.onpause = () => send({ type: 'recording', event: 'paused' })
     active.onresume = () => send({ type: 'recording', event: 'resumed' })
     active.onerror = () => send({ type: 'recording', event: 'failed', message: 'Recording stopped unexpectedly.' })
-    active.onstop = () => {
-      stream?.getTracks().forEach(track => track.stop())
-      stream = undefined
-      recorder = undefined
-      send({ type: 'recording', event: 'stopped' })
-    }
-    active.start(1000)
+    active.onstop = stopped
+    active.start(fragmentMs)
     send({ type: 'recording', event: 'started' })
   }
 
@@ -126,7 +146,11 @@ export function recordingSurface(main: HTMLElement, report: (message: PageReport
       case 'start': void start(command.microphone); break
       case 'pause': if (recorder?.state === 'recording') recorder.pause(); break
       case 'resume': if (recorder?.state === 'paused') recorder.resume(); break
-      case 'stop': if (recorder && recorder.state !== 'inactive') recorder.stop(); break
+      case 'stop':
+        cancelled = true
+        if (recorder && recorder.state !== 'inactive') recorder.stop()
+        else if (starting) stopped()
+        break
     }
   }
 }
