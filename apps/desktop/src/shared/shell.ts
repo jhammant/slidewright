@@ -4,12 +4,19 @@ export interface RecentDeck {
   opened: number
   thumbnail?: string
 }
+/** A release newer than the running app, and its page on GitHub. */
+export interface UpdateNotice {
+  version: string
+  url: string
+}
 export interface ShellInfo {
   version: string
   platform: string
   accent: string
   appearance: 'system' | 'dark' | 'light'
   reopenDecks: boolean
+  checkUpdates: boolean
+  update?: UpdateNotice
   newDeckFolder: string
 }
 export interface MenuCommand {

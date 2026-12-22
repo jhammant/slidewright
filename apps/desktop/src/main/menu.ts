@@ -6,7 +6,7 @@ export const helpLinks: Record<string, string> = {
   help: helpRoot + '/blob/main/docs/README.md', formatReference: helpRoot + '/blob/main/docs/FORMAT.md', reportIssue: helpRoot + '/issues/new'
 }
 export function menuTemplate(commands: MenuCommand[], recent: RecentDeck[], run: (id: string) => void,
-  platform: string, packaged: boolean): Item[] {
+  platform: string, packaged: boolean, update?: string): Item[] {
   const mac = platform === 'darwin'
   const sep: Item = { type: 'separator' }
   const item = (c: MenuCommand): Item => c.id === 'pasteAndMatchStyle'
@@ -46,7 +46,8 @@ export function menuTemplate(commands: MenuCommand[], recent: RecentDeck[], run:
     menu('Present', group('Present')), menu('Claude', [...group('Claude'),
       ...(group('More Claude Actions').length ? [sep, nest('More Claude Actions')] : [])]),
     { role: 'windowMenu', label: 'Window', submenu: [{ role: 'minimize' }, ...(mac ? [{ role: 'zoom' }, sep, { role: 'front' }] as Item[] : [])] },
-    { role: 'help', ...menu('Help', [action('help', 'Slidewright Help'), action('formatReference', 'Deck Format Reference'), action('reportIssue', 'Report an Issue')]) }
+    { role: 'help', ...menu('Help', [action('help', 'Slidewright Help'), action('formatReference', 'Deck Format Reference'), action('reportIssue', 'Report an Issue'),
+      ...(update ? [sep, action('update', 'Slidewright ' + update + ' Is Available…')] : [])]) }
   ]
 }
 

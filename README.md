@@ -64,6 +64,10 @@ later; voice review needs macOS 26 or later.
 Open the app and choose **Open Sample Deck** for a ten-slide tour, or **Open Deck…** for a deck
 folder of your own. You can also drop a deck folder on the Dock icon.
 
+The installed app asks GitHub for the latest version number at most once a day, and tells you on the
+welcome screen and in the Help menu when there is a newer one. It sends nothing about you or your decks,
+and downloads nothing. To stop it, turn off **Settings → General → Check for new versions once a day**.
+
 ### Build it yourself
 
 You need Node 22 or later and pnpm 10 (and Xcode's command-line tools for the speech helper).

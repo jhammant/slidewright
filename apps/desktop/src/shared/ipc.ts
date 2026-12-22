@@ -54,6 +54,8 @@ export interface Requests extends ClaudeRequests, HistoryRequests, BlockRequests
   finderService(enabled?: boolean): Promise<boolean | null>
   shellInfo(): Promise<ShellInfo>
   reopenDecks(value: boolean): Promise<ShellInfo>
+  checkUpdates(value: boolean): Promise<ShellInfo>
+  openUpdate(): Promise<void>
   appearance(value: ShellInfo['appearance']): Promise<ShellInfo>
   chooseDeckFolder(): Promise<ShellInfo>
   presentingPreferences(enabled?: boolean): Promise<PresentationPreferences>
