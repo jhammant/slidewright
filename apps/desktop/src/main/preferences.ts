@@ -46,7 +46,12 @@ export function preferences() {
         latestRelease: typeof data.latestRelease === 'string' ? data.latestRelease : '' }
       if (['system','light','dark'].includes(data.appearance)) nativeTheme.themeSource = data.appearance
       if (typeof data.directory === 'string' && isAbsolute(data.directory)) folder = data.directory
-    } catch (error) { if (!missing(error)) console.warn('Could not load app preferences') }
+    } catch (error) {
+      if (missing(error)) return
+      // The user may have turned the check off, and saving its time would replace the file with defaults.
+      updates = { ...updates, checkUpdates: false }
+      console.warn('Could not load app preferences')
+    }
   }
   return { info, update, load, checks: () => updates }
 }

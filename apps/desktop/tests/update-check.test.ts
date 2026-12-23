@@ -1,10 +1,15 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import * as files from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { preferences } from '../src/main/preferences'
 import { checkForUpdate, checkUpdatesByDefault, updateNotice } from '../src/main/update-check'
 
+const { mkdtemp, readFile, rm, writeFile } = files
+vi.mock('node:fs/promises', async original => {
+  const real = await original<typeof files>()
+  return { ...real, readFile: vi.fn(real.readFile) }
+})
 const mocks = vi.hoisted(() => ({ profile: '', version: '0.1.1' }))
 vi.mock('electron', () => ({
   app: { getPath: () => mocks.profile, getVersion: () => mocks.version },
@@ -127,4 +132,55 @@ it('ignores damaged update details in the preferences file', async () => {
 
   expect(prefs.checks()).toEqual({ checkUpdates: checkUpdatesByDefault, lastChecked: 0, latestRelease: '' })
   expect(prefs.info().reopenDecks).toBe(false)
+})
+
+/** What the app does when it starts: load the preferences, then look for a new version. */
+async function startApp(request: typeof fetch) {
+  const prefs = preferences()
+  await prefs.load()
+  await checkForUpdate({ packaged: true, current: '0.1.1', state: prefs.checks(), save: prefs.update, fetch: request, now: () => start })
+  return prefs
+}
+
+it('leaves preferences it could not read alone, and makes no request', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const file = join(mocks.profile, 'general.json')
+  const saved = JSON.stringify({ appearance: 'dark', directory: mocks.profile, reopenDecks: false, checkUpdates: false, lastChecked: 0, latestRelease: '' })
+  await writeFile(file, saved)
+  const request = release('v0.2.0')
+  vi.mocked(readFile).mockRejectedValueOnce(Object.assign(new Error('Input/output error'), { code: 'EIO' }))
+
+  const prefs = await startApp(request)
+
+  expect(request).not.toHaveBeenCalled()
+  expect(await readFile(file, 'utf8')).toBe(saved)
+  expect(prefs.info()).toMatchObject({ checkUpdates: false })
+  // Changing something else must not switch the check on for the next start.
+  await prefs.update({ appearance: 'light' })
+  await startApp(request)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('leaves a damaged preferences file alone until the user changes a setting', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const file = join(mocks.profile, 'general.json')
+  await writeFile(file, '{"checkUpdates":fal')
+  const request = release('v0.2.0')
+
+  const prefs = await startApp(request)
+
+  expect(request).not.toHaveBeenCalled()
+  expect(await readFile(file, 'utf8')).toBe('{"checkUpdates":fal')
+  await prefs.update({ checkUpdates: true })
+  await startApp(request)
+  expect(request).toHaveBeenCalledTimes(1)
+})
+
+it('checks on the first start, when there is no preferences file yet', async () => {
+  const request = release('v0.2.0')
+
+  const prefs = await startApp(request)
+
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(prefs.info().update).toMatchObject({ version: '0.2.0' })
 })

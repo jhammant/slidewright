@@ -52,7 +52,7 @@ Choose **Export → PowerPoint (pictures)** in the export sheet. Each slide beco
 ## Edit and present
 
 - **View** switches between Navigator and Sorter. Use the inspector segments to choose Format, Steps, Slide or Claude. Click the active segment again to hide the inspector. At narrow widths, **More** holds the commands that no longer fit.
-- **Edit → Find…** searches slide text and titles. Choose a match to jump to its slide. **Slidewright → Settings… → General** sets appearance, the default folder for new decks and whether the installed app checks GitHub for a new version once a day.
+- **Edit → Find…** searches slide text and titles. Choose a match to jump to its slide. **Slidewright → Settings… → General** sets appearance and the default folder for new decks. From the first release after 0.1.1 it also sets whether the installed app checks GitHub for a new version once a day.
 - Copy slides from the navigator or selected elements from the canvas with Command+C. Use Command+V in either deck window. Paste includes local media and renames conflicting files. One undo removes the pasted content and the assets it added.
 - Select slides in the navigator or sorter. Shift selects a range and Command (Control on Windows/Linux) toggles individual slides. Drag to reorder, or use **Slide → Move Up/Down**. Double-click a sorter tile to return to the stage.
 - Double-click text on the stage, or select it and press Enter. Click away or press Command+Enter to save. Escape cancels. Inline formatting is retained for paragraphs containing formatted runs.
