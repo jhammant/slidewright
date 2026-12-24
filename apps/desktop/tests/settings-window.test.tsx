@@ -5,7 +5,7 @@ import { SettingsWindow } from '../src/renderer/settings'
 import type { DesktopAPI } from '../src/shared/ipc'
 import type { ShellInfo } from '../src/shared/shell'
 
-const info: ShellInfo = { version: '1', platform: 'darwin', accent: '#4488aa', appearance: 'system', reopenDecks: true, newDeckFolder: '/Decks' }
+const info: ShellInfo = { version: '1', platform: 'darwin', accent: '#4488aa', appearance: 'system', reopenDecks: true, checkUpdates: true, newDeckFolder: '/Decks' }
 
 afterEach(() => {
   cleanup()
@@ -17,6 +17,7 @@ it('changes general preferences and embeds the connection form alongside the oth
     shellInfo: async () => info, appearance: vi.fn(async (appearance: ShellInfo['appearance']) => ({ ...info, appearance })),
     finderService: vi.fn(async (enabled = true) => enabled),
     reopenDecks: vi.fn(async (reopenDecks: boolean) => ({ ...info, reopenDecks })),
+    checkUpdates: vi.fn(async (checkUpdates: boolean) => ({ ...info, checkUpdates })),
     chooseDeckFolder: async () => ({ ...info, newDeckFolder: '/New folder' }),
     claudeSettings: async () => ({ backend: 'auto' as const, model: 'test', cliPath: '', detected: 'Test executable', version: '1', hasKey: false }),
     presentingPreferences: vi.fn(async (enabled = true) => ({ protected: enabled, supported: true })),
@@ -28,6 +29,11 @@ it('changes general preferences and embeds the connection form alongside the oth
   expect(api.appearance).toHaveBeenCalledWith('dark')
   fireEvent.click(screen.getByLabelText('Reopen decks from last time'))
   expect(api.reopenDecks).toHaveBeenCalledWith(false)
+  const updates = screen.getByLabelText('Check for new versions once a day') as HTMLInputElement
+  expect(updates.checked).toBe(true)
+  fireEvent.click(updates)
+  await waitFor(() => expect(updates.checked).toBe(false))
+  expect(api.checkUpdates).toHaveBeenCalledWith(false)
   const finder = await screen.findByLabelText(/Finder’s right-click menu/) as HTMLInputElement
   expect(finder.checked).toBe(true)
   fireEvent.click(finder)

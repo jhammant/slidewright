@@ -55,6 +55,12 @@ it('builds conventional menus with actionable leaves and unique shortcuts', () =
   expect(commands.find(c => c.id === 'undo')?.enabled).toBe(false)
   expect(commands.find(c => c.id === 'open-deck')?.enabled).toBe(true)
 })
+it('offers a newer version in the Help menu only when there is one', () => {
+  const help = (update?: string) => menuTemplate(catalog({ deck: null, active: null, selected: [] }), [], () => {}, 'darwin', true, update)
+    .find(m => m.label === 'Help')!.submenu as Item[]
+  expect(help().some(i => i.id === 'update')).toBe(false)
+  expect(help('0.2.0').find(i => i.id === 'update')?.label).toBe('Slidewright 0.2.0 Is Available…')
+})
 it('enables operations for the selection and labels undo with the pending action', () => {
   const deck = { slides: [{ id: 'a', hidden: true, classes: [] }, { id: 'b', hidden: false, classes: [] }], patch: { order: ['a','b'] }, templates: [], undo: 'Move title' } as unknown as DeckState
   const commands = catalog({ deck, active: 'a', selected: ['a'], text: true, editing: false, inspector: true, sorter: true })

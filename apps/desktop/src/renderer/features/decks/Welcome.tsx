@@ -4,11 +4,12 @@ import { useEditor } from '../../store'
 import { command, perform } from '../../commands'
 import { registry } from '../../registry'
 
-export function Welcome({ version }: { version?: string }) {
+export function Welcome({ version, update }: { version?: string; update?: string }) {
   const recent = useEditor(s => s.recent)
   const commands = registry().filter(c => ['blankDeck','describe','open-deck','importDeck','sample'].includes(c.id) || c.welcome)
   return <main className="welcome"><section className="welcome-launch">
     <img className="app-icon" src={icon} alt="" /><h1>Slidewright</h1><small>Version {version}</small>
+    {update && <p className="update-notice">Slidewright {update} is available. <button onClick={() => perform(window.slidewright.openUpdate())}>Get it on GitHub</button></p>}
     <div className="welcome-actions">{commands.map(c => {
       const Icon = c.id === 'blankDeck' ? FilePlus2 : c.id === 'describe' ? Sparkles : c.id === 'open-deck' ? FolderOpen : GalleryHorizontalEnd
       return <button key={c.id} disabled={!c.enabled} onClick={() => perform(command(c.id))}><Icon size={18} />{c.label}</button>

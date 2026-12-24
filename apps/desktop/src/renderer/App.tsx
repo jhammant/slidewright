@@ -156,7 +156,7 @@ export function App() {
     {historySheet && <HistorySheet deck={deck} mode={historySheet} />}
     {importReport && <ImportReport {...importReport} />}
     {exportSheet && <ExportSheet id={deck.id} initial={exportSheet} />}
-  </main> : <Welcome version={shell?.version} />}
+  </main> : <Welcome version={shell?.version} update={shell?.update?.version} />}
   {importProgress && <ImportProgress message={importProgress} />}
   {bar && deck && <AskBar />}
   {deck && overlays.map((Overlay, i) => <Overlay key={i} />)}

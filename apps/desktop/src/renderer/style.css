@@ -165,6 +165,8 @@ footer button { border: 0; background: transparent; }
 .welcome { height: 100dvh; display: grid; grid-template-columns: 45% 55%; -webkit-app-region: drag; }
 .welcome-launch { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 30px; }
 .app-icon { width: 96px; height: 96px; object-fit: contain; margin-bottom: 6px; }
+.update-notice { margin-top: 6px; font-size: 12px; text-align: center; }
+.update-notice button { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--accent); text-decoration: underline; }
 .welcome-actions { display: grid; gap: 6px; width: 100%; margin-top: 22px; }
 .welcome-actions button { display: flex; align-items: center; gap: 10px; padding: 7px 14px; text-align: left; }
 .welcome-actions svg { color: var(--accent); stroke-width: 1.75; }

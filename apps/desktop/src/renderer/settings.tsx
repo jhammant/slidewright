@@ -95,6 +95,7 @@ export function SettingsWindow() {
       <label>Appearance<select value={info.appearance} onChange={e => update(window.slidewright.appearance(e.target.value as ShellInfo['appearance']))}>
         <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
       <label><input type="checkbox" checked={info.reopenDecks} onChange={e => update(window.slidewright.reopenDecks(e.target.checked))} />Reopen decks from last time</label>
+      <label><input type="checkbox" checked={info.checkUpdates} onChange={e => update(window.slidewright.checkUpdates(e.target.checked))} />Check for new versions once a day</label>
       {info.platform === 'darwin' && <FinderSetting />}
       <VoiceLanguage />
       <VoiceMicrophone />

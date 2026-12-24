@@ -27,6 +27,7 @@ import { openTarget, slideFromSource } from './open-target'
 import { launchPaths, folderFromUrl } from './launch'
 import { saveOpenFolders, startupFolders } from './window-state'
 import { preferences } from './preferences'
+import { checkForUpdate } from './update-check'
 import { requestPath, resource } from './protocol'
 import { EmbedPermissions } from './features/embeds/permissions'
 import { allowMedia } from './features/present/media'
@@ -104,6 +105,21 @@ async function rememberOpen(deck: DeckSession) {
   await persistRecent()
 }
 
+let updateCheck: Promise<void> | undefined
+/** Windows can open together, so they share one check. */
+function checkUpdates() {
+  updateCheck ??= checkForUpdate({ packaged: app.isPackaged, current: app.getVersion(), state: prefs.checks(),
+    save: prefs.update, fetch, now: Date.now }).then(showUpdate).finally(() => { updateCheck = undefined })
+}
+function showUpdate() {
+  broadcast('shellChanged', prefs.info())
+  refreshMenu()
+}
+async function openUpdate() {
+  const { update } = prefs.info()
+  if (update) await shell.openExternal(update.url)
+}
+
 async function showSettings(tab = 'General') {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     settingsWindow.webContents.send('sw:settingsTab', tab)
@@ -126,6 +142,7 @@ async function runMenu(id: string, sender = focused()) {
   if (id === 'inkDraw' || id === 'inkClear') return presentation.runInk(id)
   if (id === 'settings' || id === 'claudeSettings') return showSettings(id === 'settings' ? 'General' : 'Claude')
   if (Object.hasOwn(helpLinks, id)) { await shell.openExternal(helpLinks[id]!); return }
+  if (id === 'update') return openUpdate()
   if (id === 'emoji') { app.showEmojiPanel(); return }
   if (id === 'dictation') { Menu.sendActionToFirstResponder('startDictation:'); return }
   if (id === 'clearRecent') {
@@ -166,14 +183,15 @@ function refreshMenu() {
     else commands[index] = map
   }
   const settingsFocused = !!settingsWindow?.isFocused()
-  const key = JSON.stringify([commands, recent.map(({ path, title }) => [path, title]), settingsFocused])
+  const update = prefs.info().update?.version
+  const key = JSON.stringify([commands, recent.map(({ path, title }) => [path, title]), settingsFocused, update])
   if (key === lastMenu) return
   lastMenu = key
   const run = (id: string) => {
     const doc = focused()
     void runMenu(id, doc).catch(doc?.notice ?? notice)
   }
-  const template = menuTemplate(commands, recent, run, process.platform, app.isPackaged)
+  const template = menuTemplate(commands, recent, run, process.platform, app.isPackaged, update)
   if (settingsFocused) {
     const edit = template.find(m => m.label === 'Edit')!
     edit.submenu = ['undo','redo','cut','copy','paste','pasteAndMatchStyle','selectAll'].map(role => ({ role } as Electron.MenuItemConstructorOptions))
@@ -284,6 +302,13 @@ function shellRequests(window: BrowserWindow) {
     settings: showSettings,
     presentingPreferences: enabled => presentation.preferences(enabled),
     reopenDecks: value => prefs.update({ reopenDecks: value }),
+    checkUpdates: async value => {
+      const info = await prefs.update({ checkUpdates: value })
+      showUpdate()
+      checkUpdates()
+      return info
+    },
+    openUpdate,
     appearance: async value => {
       const info = await prefs.update({ appearance: value })
       broadcast('shellChanged', info)
@@ -382,6 +407,7 @@ async function makeWindow(show = true) {
   }
   catch (error) { if (!editor.isDestroyed()) editor.destroy(); throw error }
   if (show && !editor.isDestroyed()) doc.focus()
+  checkUpdates()
   return doc
 }
 
